@@ -65,6 +65,7 @@ body.min #panel{display:none}body.min #show{display:block}
     <button data-v="f2" aria-pressed="false">2nd floor</button>
     <button data-v="gf" aria-pressed="false">Ground floor</button>
   </div>
+  <button id="dimsBtn" class="dimsbtn" aria-pressed="false">Measure a wall</button>
 
   <button id="walk" class="walkbtn">Walk inside · first person</button>
 
@@ -115,7 +116,14 @@ body.min #panel{display:none}body.min #show{display:block}
 </aside>
 <button id="show">Controls</button>
 <div class="hint">Drag to orbit · scroll or pinch to zoom · right-drag to pan</div>
+<div id="measMsg"></div>
 <style>
+.dimsbtn{width:100%;min-height:40px;margin-top:8px;border:1px solid #b3261e;border-radius:10px;background:transparent;color:#b3261e;font-weight:600;cursor:pointer}
+.dimsbtn[aria-pressed=true]{background:#b3261e;color:#fff}
+.dim{font:600 11px/1 Inter,sans-serif;color:#9b1c1c;background:rgba(255,255,255,.92);padding:3px 6px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.25);white-space:nowrap}
+.dim.op{color:#fff;background:#1f5f8b}
+#measMsg{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;max-width:calc(100% - 24px);font:600 13px/1.35 Inter,sans-serif;color:#fff;background:#9b1c1c;padding:8px 14px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;text-align:center}
+body.measuring #measMsg{display:block}body.walk #measMsg{display:none!important}
 .walkbtn{width:100%;min-height:44px;margin-top:8px;border:0;border-radius:10px;background:#2a2420;color:#fff;font-weight:600;cursor:pointer}
 :root[data-theme=dark] .walkbtn{background:#f1ebe2;color:#2a2420}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;font:500 13px/1.4 Inter,sans-serif;color:#fff}
@@ -203,7 +211,7 @@ const M={
 };
 
 /* ---------- groups ---------- */
-const G={site:new THREE.Group(),gf:new THREE.Group(),f2:new THREE.Group(),roof:new THREE.Group(),gable:new THREE.Group(),roofB:new THREE.Group(),gableB:new THREE.Group(),attic:new THREE.Group(),astair:new THREE.Group(),fat:new THREE.Group(),lat:new THREE.Group(),lf2a:new THREE.Group(),rail2:new THREE.Group(),fence:new THREE.Group(),yard:new THREE.Group(),back:new THREE.Group(),laundry:new THREE.Group(),archO:new THREE.Group(),pgf:new THREE.Group(),pf2:new THREE.Group(),pat:new THREE.Group(),pout:new THREE.Group(),lppl:new THREE.Group(),car:new THREE.Group(),fgf:new THREE.Group(),ff2:new THREE.Group(),lgf:new THREE.Group(),lf2:new THREE.Group()};
+const G={dims:new THREE.Group(),site:new THREE.Group(),gf:new THREE.Group(),f2:new THREE.Group(),roof:new THREE.Group(),gable:new THREE.Group(),roofB:new THREE.Group(),gableB:new THREE.Group(),attic:new THREE.Group(),astair:new THREE.Group(),fat:new THREE.Group(),lat:new THREE.Group(),lf2a:new THREE.Group(),rail2:new THREE.Group(),fence:new THREE.Group(),yard:new THREE.Group(),back:new THREE.Group(),laundry:new THREE.Group(),archO:new THREE.Group(),pgf:new THREE.Group(),pf2:new THREE.Group(),pat:new THREE.Group(),pout:new THREE.Group(),lppl:new THREE.Group(),car:new THREE.Group(),fgf:new THREE.Group(),ff2:new THREE.Group(),lgf:new THREE.Group(),lf2:new THREE.Group()};
 for(const k in G)scene.add(G[k]);
 
 /* plan coords: x along grid D→A (m), z along grid 1→4 (front→rear). three Z = -z so the front faces +Z */
@@ -922,6 +930,64 @@ function apply(){
   document.getElementById('kApex').textContent=at?'≈ +8.86 m · 27° pitch (raised)':'+7.66 m · 27° pitch';
   document.getElementById('kRooms').textContent='3 bedrooms, 2 T&B, '+(at?'attic room, ':'')+'carport, lanai';
 }
+/* ---------- click-to-measure: with Measure on, clicking a wall shows that wall's length, height, thickness and its openings (mm) ---------- */
+{
+  const MG=new THREE.Group();MG.renderOrder=999;scene.add(MG);let on=false;
+  const db=document.getElementById('dimsBtn'),msg=document.getElementById('measMsg');
+  const lm=new THREE.LineBasicMaterial({color:0xb3261e,depthTest:false,transparent:true}),hm=new THREE.LineBasicMaterial({color:0xff3b30,depthTest:false,transparent:true});
+  const wallMats=new Set([M.wall,M.iwall,M.fence,FROZEN.get(M.wall),FROZEN.get(M.iwall),FROZEN.get(M.fence)].filter(Boolean));
+  const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+  const mm=v=>String(Math.round(v*1000));
+  const clear=()=>{while(MG.children.length){const c=MG.children[0];MG.remove(c);if(c.element)c.element.remove()}msg.textContent=on?'Click any wall to see its measurements':''};
+  const tag=(t,v,cls)=>{const d=document.createElement('div');d.className='dim'+(cls?' '+cls:'');d.textContent=t;const o=new CSS2DObject(d);o.position.copy(v);MG.add(o)};
+  function measure(mesh){
+    clear();
+    const box=o=>new THREE.Box3().setFromObject(o),B=box(mesh),sx=B.max.x-B.min.x,sz=B.max.z-B.min.z,th=sx<sz?'x':'z',la=th==='x'?'z':'x';
+    // gather the whole wall: same parent, same thickness plane, touching along the wall and in height
+    const peers=mesh.parent.children.filter(o=>o.isMesh&&wallMats.has(o.material)&&shown(o)).map(o=>({o,b:box(o)}))
+      .filter(p=>Math.abs(p.b.min[th]-B.min[th])<0.02&&Math.abs(p.b.max[th]-B.max[th])<0.02);
+    const set=[{o:mesh,b:B}],U=B.clone();let grew=true;
+    while(grew){grew=false;for(const p of peers){if(set.some(q=>q.o===p.o))continue;
+      if(p.b.min[la]<=U.max[la]+0.03&&p.b.max[la]>=U.min[la]-0.03&&p.b.min.y<=U.max.y+0.03&&p.b.max.y>=U.min.y-0.03){set.push(p);U.union(p.b);grew=true}}}
+    const L0=U.min[la],L1=U.max[la],Y0=U.min.y,Y1=U.max.y,T0=U.min[th],T1=U.max[th],tc=(T0+T1)/2;
+    const sd=Math.sign(camera.position[th]-tc)||1,face=(sd>0?T1:T0)+sd*0.02,out=face+sd*0.28;
+    const P=(l,y,t)=>{const v=new THREE.Vector3();v[la]=l;v.y=y;v[th]=t;return v};
+    const pts=[],seg=(a,b)=>pts.push(a,b),up=new THREE.Vector3(0,1,0);
+    const dim=(a,b,t,cls)=>{const d=b.clone().sub(a).normalize();seg(a,b);for(const v of[a,b]){const n=Math.abs(d.y)>0.9?P(1,0,0).sub(P(0,0,0)):new THREE.Vector3().crossVectors(d,up).normalize(),k=d.clone().add(n).normalize().multiplyScalar(0.09);seg(v.clone().sub(k),v.clone().add(k))}tag(t,a.clone().add(b).multiplyScalar(0.5),cls)};
+    // highlight outline
+    {const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(U.max.x-U.min.x,Y1-Y0,U.max.z-U.min.z)),hm);U.getCenter(e.position);e.renderOrder=999;MG.add(e)}
+    dim(P(L0,Y1+0.3,out),P(L1,Y1+0.3,out),'Length '+mm(L1-L0));
+    dim(P(L1+0.3,Y0,face),P(L1+0.3,Y1,face),'Height '+mm(Y1-Y0));
+    dim(P(L0+0.15,Y1+0.08,T0),P(L0+0.15,Y1+0.08,T1),'Thick '+mm(T1-T0));
+    // openings: spans along the wall where the wall's segments leave a vertical gap
+    const br=[...new Set(set.flatMap(p=>[p.b.min[la],p.b.max[la]]).map(v=>Math.round(v*200)/200))].sort((a,b)=>a-b),ops=[];
+    for(let i=0;i<br.length-1;i++){const a=br[i],b=br[i+1];if(b-a<0.08)continue;const m=(a+b)/2;
+      const cov=set.filter(p=>p.b.min[la]<=m&&p.b.max[la]>=m).map(p=>[p.b.min.y,p.b.max.y]).sort((u,v)=>u[0]-v[0]);
+      let y=Y0;for(const [c0,c1] of cov){if(c0-y>0.25){ops.push({a,b,y0:y,y1:c0})}y=Math.max(y,c1)}if(Y1-y>0.25)ops.push({a,b,y0:y,y1:Y1})}
+    const mg=[];for(const o of ops){const l=mg[mg.length-1];if(l&&Math.abs(l.b-o.a)<0.02&&Math.abs(l.y0-o.y0)<0.02&&Math.abs(l.y1-o.y1)<0.02)l.b=o.b;else mg.push({...o})}
+    for(const o of mg){const kind=o.y0-Y0<0.12?'Door':'Window';
+      dim(P(o.a,o.y1+0.1,face),P(o.b,o.y1+0.1,face),kind+' '+mm(o.b-o.a)+' × '+mm(o.y1-o.y0),'op');
+      if(kind==='Window')dim(P((o.a+o.b)/2,Y0,face),P((o.a+o.b)/2,o.y0,face),'Sill '+mm(o.y0-Y0),'op')}
+    const g=new THREE.BufferGeometry().setFromPoints(pts),ls=new THREE.LineSegments(g,lm);ls.renderOrder=999;MG.add(ls);
+    msg.textContent='Wall '+mm(L1-L0)+' long × '+mm(Y1-Y0)+' high × '+mm(T1-T0)+' thick'+(mg.length?' · '+mg.length+' opening'+(mg.length>1?'s':''):'')+' — click another wall or empty space';
+  }
+  const ray=new THREE.Raycaster(),nd=new THREE.Vector2();let down=null;
+  canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+  canvas.addEventListener('pointerup',e=>{
+    if(!on||window.__walkOn||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+    const rc=canvas.getBoundingClientRect();nd.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);ray.setFromCamera(nd,camera);
+    const all=ray.intersectObjects(scene.children,true).filter(h=>h.object.isMesh&&shown(h.object)&&!(h.object.material&&h.object.material.blending===THREE.AdditiveBlending)),
+      hits=all.filter(h=>!(h.object.material&&h.object.material.transparent&&h.object.material.opacity<0.6));
+    if(!all.length){clear();return}
+    const near=all[0].distance,w=hits.find(h=>wallMats.has(h.object.material)&&h.distance<near+0.45);   // a click on a window/door frame picks its wall
+    if(w){measure(w.object);return}
+    // clicked a window, door or trim: pick the nearest wall of the same group around that spot
+    const h0=all[0],cand=h0.object.parent.children.filter(o=>o.isMesh&&wallMats.has(o.material)&&shown(o));
+    let best=null,bd=0.9;for(const o of cand){const d=new THREE.Box3().setFromObject(o).distanceToPoint(h0.point);if(d<bd){bd=d;best=o}}
+    best?measure(best):clear()});
+  db.addEventListener('click',()=>{on=!on;db.setAttribute('aria-pressed',on);db.textContent=on?'Measure: on — click a wall':'Measure a wall';canvas.style.cursor=on?'crosshair':'';document.body.classList.toggle('measuring',on);clear()});
+  window.__measure={pick:(x,y)=>{canvas.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y}));canvas.dispatchEvent(new PointerEvent('pointerup',{clientX:x,clientY:y}))},on:()=>{if(!on)db.click()}};
+}
 document.getElementById('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;apply();if(view!=='ext')go(view==='f2'?'hall':'aerialIn')});
 [tLa,tB,tY,tP,tFe,tN,tNL,tA,tR,tL,tC,tF].forEach(i=>i.addEventListener('change',apply));
 
@@ -1046,7 +1112,9 @@ const endT=e=>{delete tl[e.pointerId]};canvas.addEventListener('pointerup',endT)
  const db=document.getElementById('downB');db.addEventListener('pointerdown',()=>{WK.keys.KeyC=true});db.addEventListener('pointerup',()=>{WK.keys.KeyC=false});db.addEventListener('pointercancel',()=>{WK.keys.KeyC=false})}
 window.__walk={fly:setFly,enter:enterWalk,exit:exitWalk,set:(x,y,z,yaw,pitch=0)=>{WK.pos.set(x,y,-z);WK.yaw=yaw;WK.pitch=pitch;WK.vy=0;refreshNear()},state:()=>({x:WK.pos.x,y:WK.pos.y,z:-WK.pos.z,lvl:lvlEl.textContent})};
 let lastT=performance.now();
-function frame(now){const dt=Math.min(0.05,Math.max(0,(now-lastT)/1000));lastT=now;
+const _cd=new THREE.Vector3();
+function frame(now){
+const dt=Math.min(0.05,Math.max(0,(now-lastT)/1000));lastT=now;
   updateWalkers(dt);
   if(window.__walkOn){walkStep(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return}
   if(tw){const k=Math.min(1,(now-tw.s)/800),e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null}
