@@ -94,6 +94,7 @@ body.min #panel{display:none}body.min #show{display:block}
   <label class="tog"><input type="checkbox" id="tFence" checked> Fence &amp; gates</label>
   <label class="tog"><input type="checkbox" id="tNbL" checked> Left neighbour (as drawn)</label>
   <label class="tog"><input type="checkbox" id="tNb" checked> Right neighbour (as drawn)</label>
+  <label class="tog"><input type="checkbox" id="tCal" checked> Calista houses behind</label>
   <label class="tog"><input type="checkbox" id="tLabels" checked> Room labels</label>
   <label class="tog"><input type="checkbox" id="tCar" checked> Car in carport</label>
   <label class="tog"><input type="checkbox" id="tFurn" checked> Furniture</label>
@@ -562,9 +563,10 @@ function updateWalkers(dt){
     const P=w.p,{legs,arms}=P.userData;
     if(w.wait>0){w.wait-=dt;if(P.userData.tail)P.userData.tail.rotation.y=Math.sin(performance.now()/400)*0.5;legs.forEach(l=>l.rotation.x*=0.85);arms.forEach(a=>a.rotation.x*=0.85);continue}
     let ni=w.i+w.dir;if(ni<0||ni>=w.pts.length){w.dir*=-1;ni=w.i+w.dir}
-    const [tx,tz]=w.pts[ni],dx=tx-P.position.x,dz=-tz-P.position.z,d=Math.hypot(dx,dz),st=(w.sp||SPEED)*dt;
-    if(d<=st){P.position.x=tx;P.position.z=-tz;w.i=ni;if(ni===0||ni===w.pts.length-1)w.wait=1.2;}
-    else{P.position.x+=dx/d*st;P.position.z+=dz/d*st;
+    const [tx,tz,ty]=w.pts[ni],dx=tx-P.position.x,dz=-tz-P.position.z,dy=ty===undefined?0:ty-w.y,h=Math.hypot(dx,dz),d=Math.hypot(h,dy);
+    const st=(w.sp||SPEED)*dt*(Math.abs(dy)>h?0.55:1);                                   // slower on a steep stair
+    if(d<=st){P.position.x=tx;P.position.z=-tz;if(ty!==undefined)w.y=ty;w.i=ni;if(ni===0||ni===w.pts.length-1)w.wait=1.2;}
+    else{P.position.x+=dx/d*st;P.position.z+=dz/d*st;w.y+=dy/d*st;
       const tgt=Math.atan2(dx,dz);let diff=tgt-P.rotation.y;diff=Math.atan2(Math.sin(diff),Math.cos(diff));P.rotation.y+=diff*Math.min(1,dt*8)}
     if(w.wait<=0){const sp=w.sp||SPEED,amp=w.amp||0.45;w.ph+=dt*sp*(w.cad||6.2);const sw=Math.sin(w.ph);
       legs.forEach(l=>l.rotation.x=sw*amp*l.userData.s);arms.forEach(a=>a.rotation.x=sw*0.4*a.userData.s);
@@ -705,7 +707,7 @@ function updateWalkers(dt){
      x.strokeStyle='rgba(150,150,155,.45)';for(let k=0;k<9;k++){x.lineWidth=.6+Math.random()*1.4;x.beginPath();let px=Math.random()*128,py=0;x.moveTo(px,py);
        for(let j=0;j<8;j++){px+=(Math.random()-.5)*30;py+=16;x.lineTo(px,py)}x.stroke()}}),roughness:.25});
    const add=(geo,m,x,y,z,rx=0,ry=0,rz=0,par=g)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;par.add(o);return o};
-   const tx=1.02,tz=-7.29,ty=DH+0.75;   // tucked into the rear-left corner, leaving a walkway along the house wall
+   const tx=1.25,tz=-7.29,ty=DH+0.75;   // tucked into the rear-left corner, leaving a walkway along the house wall
    add(new THREE.CylinderGeometry(0.38,0.38,0.035,48),marble,tx,ty,tz);
    add(new THREE.CylinderGeometry(0.36,0.36,0.03,48),iron,tx,ty-0.03,tz);
    add(new THREE.CylinderGeometry(0.03,0.04,ty-DH-0.06,12),iron,tx,DH+(ty-DH-0.06)/2+0.03,tz);
@@ -939,7 +941,10 @@ window.__trellis.forEach(m=>m.parent.remove(m));
    for(const s of[-1,1]){const g=nc(new THREE.Mesh(new THREE.CircleGeometry(0.038,20),lt));g.rotation.x=s*Math.PI/2;g.position.set(-0.22,3.75+s*0.121,-5.55);G.fence.add(g)}
    box(G.fence,-0.3,-0.25,3.73,3.77,5.53,5.57,blk)}
   const lad={k:1,target:1,x0:XW,x1:XO+0.04,zAt:y=>zOf(y)+0.08,topZ:TZ1-0.3};window.__ladder=lad;lad.update=()=>{};
-  rail('x',TZ1-0.06,XO+0.08,TX1);                                                                   // terrace back railing, open where the stair arrives
+  rail('x',TZ1-0.06,XO+0.08,TX1);
+  // a person who walks from the lanai to the stair, climbs to the terrace, strolls to the front railing and comes back down
+  {const p=person(G.pout,0.55,4.6,Y0,mat(0x7a4f9c)),z1=zOf(Y0)+0.08,z2=zOf(TY)+0.08;
+   WALKERS.push({p,pts:[[0.55,4.6,Y0],[0.47,6.55,Y0],[0.47,7.22,Y0],[0.02,z1,Y0],[0.02,z2,TY],[0.02,5.3,TY],[0.5,4.4,TY],[0.55,3.15,TY]],i:0,dir:1,wait:0,ph:0,y:Y0})}                                                                   // terrace back railing, open where the stair arrives
   // small potted plants on the terrace: along the front railing and the house wall, keeping the path from the stair clear
   {const P=new THREE.Group();gT.add(P);const nc2=o=>{o.userData.nc=true;o.castShadow=true;o.receiveShadow=true;P.add(o);return o};
    const terra=mat(0xb5653c,{roughness:.85}),cream=mat(0xefe9dd,{roughness:.6}),charc=mat(0x3a3a3c,{roughness:.7}),soil=mat(0x4a3526,{roughness:1});
@@ -972,6 +977,94 @@ window.__trellis.forEach(m=>m.parent.remove(m));
   M.trim.color.set(0xf4ecdc);M.frame.color.set(0x1b1b1c);
 }
 
+/* ---------- Calista SF-RCP (with balcony) houses on the 88 m² lots behind (back-to-back row of Block 2, Citta Italia) ----------
+   Lot 8.00 × 11.00 m from the construction lay-out plan: front setback 3.50, house 5.50 deep, rear yard 2.00; carport 3.00 wide beside the living area,
+   dining/kitchen wing widened to 2.00 from the lot line; 2nd floor 6.00 × 5.50 with a 2.00 × 2.50 balcony over the carport on two posts.
+   Units come in mirrored pairs sharing one firewall under a single hip roof (as seen from above). Local coords: u across the lot, v from the front line. */
+window.__cal=(()=>{
+  const root=new THREE.Group();scene.add(root);
+  const cw=mat(0xf0e2c4),cwi=mat(0xf7f2e8),flr=mat(0xe3dccf),flr2=mat(0xc9a27a,{roughness:.7}),iron=mat(0x1d1d1f,{roughness:.45,metalness:.5});
+  const T=0.15,ti=0.1,Y1=0.15,YS=2.8,Y2=2.95,YE=5.75,D2=5.05;   // GF floor, 2F slab underside, 2F floor, top of walls, 2F door head
+  const B=(g,u0,u1,y0,y1,v0,v1,m,sh)=>box(g,u0,u1,y0,y1,-v1,-v0,m,sh);
+  const WX=(g,v,u0,u1,y0,y1,t,ops,out,m=cw)=>wall(g,'x',-v,u0,u1,y0,y1,t,ops,out,m);
+  const WZ=(g,u,v0,v1,y0,y1,t,ops,out,m=cw)=>wall(g,'z',u,-v1,-v0,y0,y1,t,(ops||[]).map(o=>({...o,a:-o.b,b:-o.a})),out,m);
+  const W=(a,b,y0,y1,k='win',panes)=>({a,b,y0,y1,k,panes});
+  const H=new THREE.Group(),g1=new THREE.Group(),g2=new THREE.Group();g2.name='calF2';H.add(g1,g2);
+  // ---- site: carport slab, walk to the porch
+  B(g1,0,2.925,0,0.06,0,5.85,M.conc);B(g1,4.9,6.3,0,0.05,0,2.95,M.walk);B(g1,4.7,6.5,0,0.1,2.95,3.425,M.conc);
+  // ---- ground floor
+  B(g1,2.925,8,0,Y1,3.425,5.85,flr);B(g1,1.925,8,0,Y1,5.85,9.075,flr);
+  WX(g1,3.5,2.925,7.925,0,Y2,T,[W(3.4,4.6,0.95,2.15),W(5.0,5.9,Y1,2.25,'door'),W(7.2,7.75,1.35,2.15,'win',1)],1);        // front: living window, main door, stair window
+  WZ(g1,3.0,3.425,5.85,0,Y2,T,[W(4.2,5.2,0.95,2.15)],-1);                                                                    // living side (carport)
+  WX(g1,5.85,1.925,2.925,0,Y2,T,[],1);
+  WZ(g1,2.0,5.775,9.075,0,Y2,T,[W(6.6,7.8,0.95,2.15)],-1);                                                                   // dining side
+  WX(g1,9.0,1.925,7.925,0,Y2,T,[W(3.25,4.05,Y1,2.25,'door'),W(4.6,5.8,1.15,2.15),W(7.0,7.5,1.65,2.15,'win',1)],-1);        // rear: back door, kitchen, T&B
+  B(g1,7.925,8.075,0,Y2,3.3,9.2,cw);                                                                                         // firewall
+  WZ(g1,6.7,6.6,8.925,Y1,YS,ti,[W(6.75,7.45,Y1,2.25,'door')],0,cwi);WX(g1,6.6,6.65,7.925,Y1,YS,ti,[],0,cwi);               // T&B
+  // straight stair along the firewall: 14 risers of 0.20, going 0.205, up toward the rear
+  const SV=3.65,RG=0.205;
+  for(let k=0;k<13;k++)B(g1,7.0,7.925,Y1,Y1+0.2*(k+1),SV+RG*k,SV+RG*(k+1),M.stair);
+  for(let k=0;k<=6;k++){const v=SV+RG*(k+0.5),y=Y1+0.2*(k+1);B(g1,6.985,7.005,y,y+0.9,v-0.012,v+0.012,iron)}
+  {const a=new THREE.Vector3(6.995,Y1+0.2+0.9,SV+RG*0.5),b=new THREE.Vector3(6.995,Y1+0.2*7+0.9,SV+RG*6.5),d=b.clone().sub(a);
+   const r=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,d.length()),iron);r.position.copy(a).add(b).multiplyScalar(0.5);r.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.normalize());r.castShadow=true;g1.add(r)}
+  // furniture: living set, round dining table, kitchen counter, fridge, T&B
+  B(g1,3.35,4.95,Y1,0.6,5.2,5.72,M.fab);B(g1,3.35,4.95,0.6,0.95,5.58,5.72,M.fab);B(g1,3.25,3.85,Y1,0.75,3.65,4.25,M.fab);B(g1,3.8,4.55,Y1,0.55,4.45,4.85,M.wood);
+  {const t=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.04,28),M.wood);t.position.set(3.05,0.9,7.35);t.castShadow=true;g1.add(t);B(g1,3.0,3.1,Y1,0.88,7.3,7.4,M.dark);
+   for(const [du,dv] of[[0.72,0],[-0.72,0],[0,0.72],[0,-0.72]])B(g1,3.05+du-0.2,3.05+du+0.2,Y1,0.6,7.35+dv-0.2,7.35+dv+0.2,M.wood)}
+  B(g1,4.3,6.6,Y1,1.0,8.35,8.925,M.white);B(g1,4.3,6.6,1.0,1.05,8.33,8.925,M.dark);B(g1,2.1,2.75,Y1,1.85,8.3,8.925,M.ac);
+  B(g1,7.3,7.7,Y1,0.55,8.3,8.85,M.white);B(g1,6.85,7.25,0.75,0.9,8.6,8.9,M.white);
+  // ---- second floor: slab with the stair opening, balcony over the carport
+  const sl=[M.trim,M.trim,flr2,M.ceil,M.trim,M.trim];
+  B(g2,1.925,7.0,YS,Y2,3.425,9.075,sl);B(g2,7.0,7.925,YS,Y2,3.425,3.6,sl);B(g2,7.0,7.925,YS,Y2,6.315,9.075,sl);
+  B(g1,1.925,3.0,2.5,YS,3.425,3.575,cw);B(g1,1.925,2.075,2.5,YS,3.425,5.85,cw);                                            // beams under the 2F overhang
+  B(g2,0,1.925,YS,Y2,3.5,6.0,M.conc);B(g1,0,0.2,0,YS,3.5,3.7,cw);B(g1,0,0.2,0,YS,5.8,6.0,cw);B(g1,0,1.925,2.55,YS,3.5,3.65,cw);B(g1,0,1.925,2.55,YS,5.85,6.0,cw);B(g1,0,0.2,2.55,YS,3.5,6.0,cw);
+  {const bal=(u0,u1,v0,v1)=>{B(g2,u0,u1,Y2+0.95,Y2+1.0,v0,v1,iron);const along=u1-u0>v1-v0,L=along?u1-u0:v1-v0,n=Math.round(L/0.12);
+     for(let i=0;i<=n;i++){const s=(along?u0:v0)+L*i/n;along?B(g2,s-0.01,s+0.01,Y2,Y2+0.95,v0,v1,iron):B(g2,u0,u1,Y2,Y2+0.95,s-0.01,s+0.01,iron)}};
+   bal(0.04,0.08,3.55,5.95);bal(0.04,1.925,3.53,3.57);bal(0.04,1.925,5.93,5.97)}
+  WX(g2,3.5,1.925,7.925,Y2,YE,T,[W(2.84,4.44,3.85,D2),W(5.9,6.74,3.85,D2)],1);                                               // front: master + bedroom 1 windows
+  WZ(g2,2.0,3.425,9.075,Y2,YE,T,[W(4.25,5.1,Y2,D2,'door'),W(7.45,8.2,3.85,D2)],-1);                                          // balcony door, bedroom 2 window
+  WX(g2,9.0,1.925,7.925,Y2,YE,T,[W(3.35,4.15,3.85,D2),W(6.8,7.3,4.45,D2,'win',1)],-1);                                       // rear: bedroom 2, T&B
+  B(g2,7.925,8.075,Y2,YE,3.3,9.2,cw);
+  WZ(g2,4.66,3.575,7.0,Y2,YE,ti,[W(6.1,6.9,Y2,D2,'door')],0,cwi);                                                            // master | bedroom 1, master door
+  WZ(g2,6.95,3.575,6.03,Y2,YE,ti,[],0,cwi);                                                                                  // bedroom 1 | stair
+  WX(g2,6.03,4.71,6.95,Y2,YE,ti,[W(6.05,6.85,Y2,D2,'door')],0,cwi);                                                          // bedroom 1 door
+  WX(g2,7.0,2.075,5.86,Y2,YE,ti,[W(4.95,5.75,Y2,D2,'door')],0,cwi);                                                          // bedroom 2 door
+  WZ(g2,5.86,7.05,8.925,Y2,YE,ti,[],0,cwi);WX(g2,7.6,5.91,7.925,Y2,YE,ti,[W(5.95,6.6,Y2,D2,'door')],0,cwi);                  // T&B 2
+  B(g2,2.9,4.4,Y2,Y2+0.45,3.6,5.6,M.bed);B(g2,2.9,4.4,Y2,Y2+0.95,3.58,3.66,M.wood);
+  B(g2,5.15,6.15,Y2,Y2+0.45,3.6,5.5,M.bed);B(g2,5.15,6.15,Y2,Y2+0.95,3.58,3.66,M.wood);
+  B(g2,2.1,4.1,Y2,Y2+0.45,7.8,8.85,M.bed);B(g2,2.08,2.16,Y2,Y2+0.95,7.8,8.85,M.wood);
+  B(g2,6.85,7.25,Y2,Y2+0.42,8.35,8.85,M.white);B(g2,6.2,6.6,Y2+0.75,Y2+0.9,8.6,8.9,M.white);
+  // ---- hip roof over a mirrored pair (u 2…14 of the pair, 0.50 m overhang, 25°)
+  const roof=()=>{const g=new THREE.Group();g.name='calRoof';
+    const u0=1.5,u1=14.5,v0=3.0,v1=9.5,P=Math.tan(25*Math.PI/180),C=Math.cos(25*Math.PI/180),hf=(v1-v0)/2,ye=YE-0.5*P,yr=ye+hf*P,ur0=u0+hf,ur1=u1-hf,vm=(v0+v1)/2;
+    const pos=[],uv=[],put=(p,s,a)=>{pos.push(p[0],p[1],p[2]);uv.push(s/C/1.32,a)};
+    const E=[[u0,ye,v0],[u1,ye,v0],[u1,ye,v1],[u0,ye,v1]],R0=[ur0,yr,vm],R1=[ur1,yr,vm];
+    const tri=(A,Bq,Cq,f)=>{for(const p of[A,Bq,Cq])put(p,...f(p))};
+    const fr=p=>[p[2]-v0,p[0]],re=p=>[v1-p[2],p[0]],le=p=>[p[0]-u0,p[2]],ri=p=>[u1-p[0],p[2]];
+    tri(E[0],E[1],R1,fr);tri(E[0],R1,R0,fr);tri(E[2],E[3],R0,re);tri(E[2],R0,R1,re);tri(E[3],E[0],R0,le);tri(E[1],E[2],R1,ri);
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+    const tex=roofT.clone();tex.needsUpdate=true;tex.repeat.set(1,1);
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.8,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;g.add(m);
+    const sof=new THREE.Mesh(new THREE.BoxGeometry(u1-u0,0.03,v1-v0),M.soffit);sof.position.set((u0+u1)/2,ye-0.015,vm);sof.receiveShadow=true;g.add(sof);
+    const fasc=(x0,x1,z0,z1)=>{const f=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,0.2,z1-z0),M.trim);f.position.set((x0+x1)/2,ye-0.08,(z0+z1)/2);f.castShadow=true;g.add(f)};
+    fasc(u0-0.03,u1+0.03,v0-0.03,v0+0.02);fasc(u0-0.03,u1+0.03,v1-0.02,v1+0.03);fasc(u0-0.03,u0+0.02,v0,v1);fasc(u1-0.02,u1+0.03,v0,v1);
+    const rc=new THREE.Mesh(new THREE.BoxGeometry(ur1-ur0,0.12,0.22),M.ridge);rc.position.set((ur0+ur1)/2,yr+0.03,vm);g.add(rc);
+    return g};
+  // ---- two pairs of lots across the back, street on the far side
+  const PAIRS=[-10.375,5.625],parts=[];
+  for(const a of PAIRS){const P=new THREE.Group();P.position.set(a,0,-19);root.add(P);
+    const A=H.clone(),Bm=H.clone();Bm.scale.x=-1;Bm.position.x=16;P.add(A,Bm);const R=roof();P.add(R);
+    parts.push({f2:[A.getObjectByName('calF2'),Bm.getObjectByName('calF2')],roof:R})}
+  box(root,-25,45,0,0.12,19,20.3,M.walk);box(root,-25,45,-0.02,0.02,20.3,27.3,M.road,false);
+  for(let x=-24;x<45;x+=4)box(root,x,x+2,0.02,0.03,23.72,23.88,M.line,false);
+  // where the walker is, for the level read-out
+  const where=(x,y,z)=>{const v=19-z;if(v<3.4||v>9.1)return null;
+    for(const a of PAIRS){const lx=x-a;if(lx<0||lx>16)continue;const u=lx<8?lx:16-lx;
+      if(u>=2&&u<=8&&(v>5.85||u>=2.95||y>2.5))return y<1.5?'Calista · ground floor':'Calista · 2nd floor';
+      if(u<2&&v<6&&y>2.5)return 'Calista · balcony'}
+    return null};
+  return {root,parts,where}})();
+
 /* ---------- white car parked at the curb in front of the house (clear of the driveway and person gate; sidewalk stays open) ---------- */
 {const W=window.__streetCar=new THREE.Group(),c=G.car.clone(),wm=mat(0xf4f4f2,{roughness:.3,metalness:.4});
  c.visible=true;c.position.set(-0.62,0,-0.55);c.traverse(o=>{if(o.isMesh&&o.material===M.car)o.material=wm});
@@ -991,6 +1084,7 @@ function apply(){
   G.f2.visible=view!=='gf';G.ff2.visible=G.f2.visible&&tF.checked;G.fgf.visible=tF.checked;G.car.visible=tC.checked;if(window.__streetCar)window.__streetCar.visible=tC.checked;
   for(const {N,id} of NBS){N.root.visible=document.getElementById(id).checked;N.roof.visible=ext&&tR.checked;N.gable.visible=ext;N.rail2.visible=true;
     N.f2.visible=view!=='gf';N.archO.visible=N.f2.visible;N.ff2.visible=N.f2.visible&&tF.checked;N.fgf.visible=tF.checked;N.car.visible=tC.checked}
+  {const C=window.__cal;C.root.visible=document.getElementById('tCal').checked;for(const pt of C.parts){pt.f2.forEach(f=>f.visible=view!=='gf');pt.roof.visible=ext&&tR.checked}}
   G.fence.visible=tFe.checked;G.yard.visible=tY.checked;G.back.visible=tB.checked;G.laundry.visible=tLa.checked;
   const P=tP.checked;G.pgf.visible=P;G.pf2.visible=P&&G.f2.visible;G.pat.visible=P&&G.attic.visible;G.pout.visible=P;
   const L=tL.checked,show=(grp,on)=>grp.children.forEach(o=>o.visible=L&&on);
@@ -1060,9 +1154,9 @@ function apply(){
   window.__measure={pick:(x,y)=>{canvas.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y}));canvas.dispatchEvent(new PointerEvent('pointerup',{clientX:x,clientY:y}))},on:()=>{if(!on)db.click()}};
 }
 document.getElementById('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;apply();if(view!=='ext')go(view==='f2'?'hall':'aerialIn')});
-[tLa,tB,tY,tP,tFe,tN,tNL,tA,tR,tL,tC,tF].forEach(i=>i.addEventListener('change',apply));
+[tLa,tB,tY,tP,tFe,tN,tNL,tA,tR,tL,tC,tF,document.getElementById('tCal')].forEach(i=>i.addEventListener('change',apply));
 
-const CAM={aerial:[[-7.5,11,15.5],[4.2,2.6,-2.6]],aerialIn:[[14,15,9],[4.4,1.5,-3]],front:[[4.2,3.6,15.5],[4.2,3.4,-2.5]],rear:[[4.2,3.6,-21],[4.2,3.4,-2.5]],
+const CAM={aerial:[[-7.5,11,15.5],[4.2,2.6,-2.6]],aerialIn:[[14,15,9],[4.4,1.5,-3]],front:[[4.2,3.6,15.5],[4.2,3.4,-2.5]],rear:[[4.2,12,-28],[4.2,3.4,-2.5]],
   left:[[-13,3.6,-2.8],[4.2,3.4,-2.8]],right:[[22,3.6,-2.8],[4.2,3.4,-2.8]],top:[[4.6,24,-2.49],[4.6,0,-2.5]],gate:[[3.2,2.0,10.5],[3.0,1.1,3.0]],yard:[[8.3,1.6,1.4],[8.6,0.8,-7.2]],back:[[7.3,1.9,-6.35],[0.6,0.7,-7.25]],laundry:[[5.2,2.3,-6.6],[8.6,0.9,-7.1]],hall:[[9.5,13.5,-10.5],[5.2,3.2,-2.6]],street:[[-8,22,37],[1.2,1,-2.5]],rightNb:[[11.8,10,12],[6.8,3.2,-3]],leftNb:[[-3.6,10,12],[1.6,3.2,-3]]};
 let tw=null;
 function go(k,inst){if(k==='right'&&document.getElementById('tNb').checked)k='rightNb';if(k==='left'&&document.getElementById('tNbL').checked)k='leftNb';const [p,t]=CAM[k];if(inst){camera.position.set(...p);controls.target.set(...t);return}
@@ -1099,7 +1193,8 @@ function buildCols(){
   scene.updateMatrixWorld(true);WK.cols=[];
   const doors=new Set([M.door,M.doorD,FROZEN.get(M.door),FROZEN.get(M.doorD)]);   // doors are walk-through, in the neighbour houses too
   const grps=[G.site,G.gf,G.f2,G.roof,G.gable,G.roofB,G.gableB,G.attic,G.astair,G.rail2,G.fence,G.yard,G.back,G.laundry,G.fgf,G.ff2,G.fat,G.car];
-  for(const {N} of NBS)if(N.root.visible)grps.push(N.root);                          // neighbour houses are solid and walkable
+  for(const {N} of NBS)if(N.root.visible)grps.push(N.root);
+  if(window.__cal&&window.__cal.root.visible)grps.push(window.__cal.root);                          // neighbour houses are solid and walkable
   for(const grp of grps){
     if(!grp.visible)continue;
     grp.traverseVisible(o=>{if(!o.isMesh||doors.has(o.material)||o.material.blending===THREE.AdditiveBlending||o.userData.nc)return;
@@ -1146,7 +1241,8 @@ function walkStep(dt){
   camera.position.set(P.x,P.y+EYE,P.z);camera.rotation.set(WK.pitch,WK.yaw,0,'YXZ');
   const pz=-P.z,lx=P.x>9.625?P.x-10:P.x<-0.375?P.x+10:P.x,inside=lx>1.4&&lx<7.7&&pz>-0.4&&pz<6.1;
   const onTer=!inside&&P.y>2.5&&P.x>-0.35&&P.x<1.45&&pz>2.2&&pz<5.8;
-  const lv=onTer?'Terrace':!inside?'Outside':P.y<1.4?'Ground floor':P.y<4.6?'2nd floor':'Attic';
+  const cl=!inside&&!onTer&&window.__cal.root.visible?window.__cal.where(P.x,P.y,pz):null;
+  const lv=onTer?'Terrace':cl?cl:!inside?'Outside':P.y<1.4?'Ground floor':P.y<4.6?'2nd floor':'Attic';
   if(lvlEl.textContent!==lv)lvlEl.textContent=lv;
 }
 const lvlEl=document.getElementById('lvl'),flyBtn=document.getElementById('flyW');
