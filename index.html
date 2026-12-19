@@ -777,20 +777,20 @@ function updateWalkers(dt){
   const pot=(x,z,y,r,h)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.8,h,18),M.white);p.position.set(x,y+h/2,-z);p.castShadow=true;g.add(p)};
   // Indian pine (Polyalthia longifolia, the columnar "Indian tree") in the corner of the rear and left fences:
   // slim straight trunk inside a tall narrow spire of drooping dark-green leaves
-  const indianPine=(bx,bz,H,GY,seed)=>{const Y0=GY+0.75;
+  const indianPine=(bx,bz,H,GY,seed,W=1,gg=g)=>{const Y0=GY+0.75;
    const bark=mat(0x6b5a48,{roughness:.95}),lv=[0x2c5a27,0x346a2d,0x27502a,0x3d7434].map(c=>mat(c,{roughness:.85,flatShading:true}));
-   box(g,bx-0.2,bx+0.2,GY,GY+0.02,bz-0.2,bz+0.2,mat(0x4a3526),false);                                    // soil patch
-   const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.1,H-GY,10),bark);tr.position.set(bx,(H+GY)/2,-bz);tr.castShadow=true;g.add(tr);
+   box(gg,bx-0.2,bx+0.2,GY,GY+0.02,bz-0.2,bz+0.2,mat(0x4a3526),false);                                    // soil patch
+   const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.1,H-GY,10),bark);tr.position.set(bx,(H+GY)/2,-bz);tr.castShadow=true;gg.add(tr);
    let sd=seed;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
-   const prof=t=>0.5*Math.pow(1-t,0.8)*(t<0.15?0.45+t*3.65:1);                                         // widest low down, tapering to a point
+   const prof=t=>W*0.5*Math.pow(1-t,0.8)*(t<0.15?0.45+t*3.65:1);                                         // widest low down, tapering to a point
    for(let y=Y0;y<H;y+=0.3){const t=(y-Y0)/(H-Y0),r=prof(t)+0.05;
      const c=new THREE.Mesh(new THREE.ConeGeometry(r*1.15,0.95,9,1),lv[Math.floor(rnd()*4)]);
-     c.position.set(bx+(rnd()-.5)*0.08,y,-bz+(rnd()-.5)*0.08);c.rotation.y=rnd()*6.28;c.castShadow=c.receiveShadow=true;c.userData.nc=true;g.add(c)}
+     c.position.set(bx+(rnd()-.5)*0.08,y,-bz+(rnd()-.5)*0.08);c.rotation.y=rnd()*6.28;c.castShadow=c.receiveShadow=true;c.userData.nc=true;gg.add(c)}
    // drooping leaf tufts hanging from the outline
    for(let k=0;k<130;k++){const t=0.04+rnd()*0.9,y=Y0+t*(H-Y0),r=prof(t)*1.08,a=rnd()*6.28;
      const lf=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.5,5),lv[k%4]);lf.position.set(bx+Math.cos(a)*r,y-0.28,-bz+Math.sin(a)*r);lf.rotation.set(Math.PI+(rnd()-.5)*0.3,0,(rnd()-.5)*0.3);
-     lf.castShadow=true;lf.userData.nc=true;g.add(lf)}
-   const tip=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.6,7),lv[1]);tip.position.set(bx,H+0.15,-bz);tip.userData.nc=true;g.add(tip)};
+     lf.castShadow=true;lf.userData.nc=true;gg.add(lf)}
+   const tip=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.6,7),lv[1]);tip.position.set(bx,H+0.15,-bz);tip.userData.nc=true;gg.add(tip)};
   indianPine(-0.1,7.72,7.6,DH,11);window.__indianPine=indianPine;
   // (bamboo planter and fence vine by the lanai removed)
   // up/down wall lights on the rear fence over the sofa, with evening wash
@@ -825,7 +825,7 @@ function updateWalkers(dt){
     box(g,xs+0.02,xb,0.1,0.13,z-0.02,z+0.02,blk)}              // foot stretcher
 }
 
-/* ---------- covered laundry area: 2.0 x 2.0 m in the rear-right corner (x 7.55 → 9.55, z 5.925 → 7.925) ---------- */
+/* ---------- covered laundry area + outdoor kitchen: 2.0 x 2.0 m in the rear-right corner (x 7.55 → 9.55, z 5.925 → 7.925) ---------- */
 {
   const g=G.laundry,X0=7.55,X1=9.55,Z0=5.925,Z1=7.925;
   const steel=mat(0x3a3d42,{roughness:.5,metalness:.4}),ss=mat(0xc9ccd0,{roughness:.3,metalness:.7}),white=mat(0xf4f4f2,{roughness:.35});
@@ -840,6 +840,9 @@ function updateWalkers(dt){
   for(const x of[RX0+0.03,(RX0+X1)/2,X1-0.03])sl(x-0.025,x+0.025,0.08,steel,true);
   box(g,RX0,X1,yB-0.1,yB,Z1-0.1,Z1-0.02,steel);box(g,RX0,X1,yA-0.1,yA,RZ0,RZ0+0.08,steel);
   box(g,X1-0.12,X1-0.04,0.06,yA,RZ0+0.02,RZ0+0.1,steel);                                 // post at the new front corner
+  // slim Indian pine in the side yard beside the bike, in front of the stair-landing window (2F, right wall)
+  window.__indianPine(9.18,3.75,7.0,0.03,51,0.72,g);
+  window.__indianPine(9.18,2.75,6.6,0.03,67,0.72,g);                                      // a second one 1 m in front of it
   // bicycle parked along the right fence under the extension (wheels in the z–y plane at x 9.28)
   {const bx=9.28,fr=mat(0x2a6f97,{roughness:.4,metalness:.4}),blk=mat(0x1c1c1e,{roughness:.6}),chr=mat(0xc9ccd0,{roughness:.3,metalness:.7});
    const tube=(z1,y1,z2,y2,r,m,x1=bx,x2=bx)=>{const a=new THREE.Vector3(x1,y1,-z1),b=new THREE.Vector3(x2,y2,-z2),d=b.clone().sub(a),me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),m);
@@ -866,8 +869,15 @@ function updateWalkers(dt){
     box(g,x1-0.14,x1-0.06,y0+0.76,y0+0.8,7.288,7.296,M.dark,false)};
   machine(0.06);
   // laundry sink with faucet (left), shelf with detergents above the washer
-  box(g,7.62,8.47,0.06,0.78,7.35,7.9,M.trim);box(g,7.6,8.49,0.78,0.86,7.33,7.92,ss);box(g,7.72,8.37,0.86,0.865,7.43,7.82,mat(0x8b9096,{roughness:.3,metalness:.6}),false);
-  box(g,8.03,8.07,0.86,1.16,7.86,7.9,ss);box(g,8.03,8.07,1.12,1.16,7.72,7.9,ss);
+  // L-shaped counter: rear leg along the rear wall (sink + faucet, washer under the worktop), right leg along the fence (gas stove)
+  {const gran=mat(0x3b3a38,{roughness:.25,metalness:.1}),TY=0.92,TT=0.04,bs=mat(0x8b9096,{roughness:.3,metalness:.6});
+   box(g,7.6,8.5,0.06,TY,7.36,7.92,M.trim);box(g,8.04,8.06,0.12,TY-0.06,7.355,7.36,M.dark,false);                      // sink cabinet (two doors)
+   box(g,9.2,9.55,0.06,TY,7.36,7.92,M.trim);                                                                          // corner filler
+   box(g,7.56,9.55,TY,TY+TT,7.31,7.40,gran);box(g,7.56,9.55,TY,TY+TT,7.82,7.925,gran);                              // worktop with the sink cut-out
+   box(g,7.56,7.75,TY,TY+TT,7.40,7.82,gran);box(g,8.35,9.55,TY,TY+TT,7.40,7.82,gran);
+   box(g,7.75,8.35,0.74,0.76,7.40,7.82,bs);box(g,7.75,7.77,0.74,TY+TT,7.40,7.82,ss);box(g,8.33,8.35,0.74,TY+TT,7.40,7.82,ss);   // recessed stainless basin
+   box(g,7.75,8.35,0.74,TY+TT,7.40,7.42,ss);box(g,7.75,8.35,0.74,TY+TT,7.80,7.82,ss);
+   box(g,8.03,8.07,TY+TT,TY+0.34,7.86,7.9,ss);box(g,8.03,8.07,TY+0.3,TY+0.34,7.66,7.9,ss);box(g,8.12,8.15,TY+TT,TY+0.12,7.85,7.88,ss)}   // faucet
   box(g,8.3,9.45,1.55,1.58,7.64,7.92,M.wood);
   [[8.45,0x2f6fb5,0.22],[8.65,0xe9eef2,0.26],[8.85,0xf0a23a,0.18],[9.05,0x5aa66a,0.24],[9.28,0xd9473f,0.2]].forEach(([x,c,h])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.06,h,12),mat(c,{roughness:.4}));b.position.set(x,1.58+h/2,-7.78);b.castShadow=true;g.add(b)});
   // concrete tool-storage cabinet with a 300 L aluminium water tank on top, left of the sink against the rear wall
@@ -910,11 +920,27 @@ function updateWalkers(dt){
    box(g,bx0+0.06,bx1-0.06,0.98,1.02,bz1,bz1+0.05,mat(0x1c1d1f));                   // rear handle bar
    for(const x of[bx0+0.03,bx1-0.03]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.05,18),mat(0x1c1d1f,{roughness:.8}));w.rotation.z=Math.PI/2;w.position.set(x,0.1,-(bz1-0.08));w.castShadow=true;g.add(w)}
    for(const y of[0.35,0.7])box(g,bx0-0.005,bx1+0.005,y,y+0.02,bz0+0.05,bz1-0.05,lid,false)}   // moulded bands
-  // laundry basket by the right fence, in front of the washer
-  {const bk=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.16,0.42,20),mat(0xb89a6a,{roughness:.9}));bk.position.set(9.3,0.27,-6.88);bk.castShadow=true;g.add(bk)}
+  // outdoor kitchen: right leg of the L, against the fence between the bike and the washer — 2-burner gas stove,
+  // LPG tank underneath, stainless hood and a utensil rail on the fence; the laundry sink doubles as the kitchen sink
+  {const cx0=9.0,cx1=9.55,cz0=6.45,cz1=7.31,CT=0.96,blk=mat(0x1b1c1e,{roughness:.4,metalness:.3}),gran=mat(0x3b3a38,{roughness:.25,metalness:.1}),cpan=mat(0xd2cec6,{roughness:.8});
+   box(g,cx0,cx1,0.06,CT-0.04,cz0,cz0+0.08,cpan);box(g,cx0+0.05,cx1,0.3,0.34,cz0+0.08,cz1,cpan);   // concrete end panel + shelf (the other end joins the rear leg)
+   box(g,cx0-0.03,cx1,CT-0.04,CT,cz0-0.02,cz1,gran);                                                              // granite top, continuous with the rear leg
+   box(g,cx0+0.06,cx1-0.04,CT,CT+0.08,cz0+0.05,cz1-0.05,blk);                                                     // gas stove body
+   for(const z of[cz0+0.2,cz1-0.2]){const b=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.012,6,24),mat(0x6d6f72,{metalness:.7,roughness:.4}));b.rotation.x=Math.PI/2;b.position.set((cx0+cx1)/2+0.02,CT+0.09,-z);g.add(b);
+     const k=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.025,12),mat(0xc9ccd0,{metalness:.7,roughness:.3}));k.rotation.z=Math.PI/2;k.position.set(cx0+0.05,CT+0.04,-z);g.add(k)}
+   const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.11,0.14,20),mat(0xb9bcc0,{metalness:.8,roughness:.3}));pot.position.set((cx0+cx1)/2+0.02,CT+0.17,-(cz1-0.2));pot.castShadow=true;g.add(pot);
+   const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.11,0.05,20),blk);pan.position.set((cx0+cx1)/2+0.02,CT+0.12,-(cz0+0.2));g.add(pan);box(g,cx0-0.18,cx0+0.06,CT+0.12,CT+0.14,cz0+0.19,cz0+0.21,blk);
+   const lpg=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.5,20),mat(0x2a5fa8,{roughness:.45,metalness:.3}));lpg.position.set(9.3,0.34+0.25,-6.85);lpg.castShadow=true;g.add(lpg);   // LPG tank on the shelf
+   const vlv=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.06,12),mat(0xb08d4a,{metalness:.7,roughness:.35}));vlv.position.set(9.3,0.88-0.03,-6.85);g.add(vlv);
+   {const hm=mat(0xd5d8dc,{roughness:.35,metalness:.35});box(g,9.22,9.55,1.62,1.82,cz0+0.02,cz1-0.02,hm);box(g,9.38,9.52,1.82,2.9,6.75,6.95,hm)}   // hood + duct
+   box(g,9.5,9.53,1.38,1.4,cz0,cz1,mat(0xc9ccd0,{metalness:.7,roughness:.3}));                                    // utensil rail on the fence
+   [[6.6,0.22,0.03],[6.75,0.3,0.012],[6.9,0.26,0.012],[7.05,0.18,0.06]].forEach(([z,h,r])=>{const u=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,10),mat(0x8a8d91,{metalness:.6,roughness:.4}));u.position.set(9.49,1.38-h/2,-z);g.add(u)});
+   box(g,8.42,8.72,0.962,0.982,7.45,7.7,M.wood)}                                                                  // chopping board beside the sink
+  // laundry basket, moved next to the sink
+  {const bk=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.16,0.42,20),mat(0xb89a6a,{roughness:.9}));bk.position.set(8.0,0.27,-6.55);bk.castShadow=true;g.add(bk)}
   // ceiling light
   box(g,8.4,8.7,2.98,3.01,6.85,7.05,new THREE.MeshStandardMaterial({color:0xfff2d6,emissive:0xffe2a8,emissiveIntensity:1.4}),false);
-  label(G.lgf,'Laundry 2 × 2 m',8.55,1.8,6.9);
+  label(G.lgf,'Laundry & outdoor kitchen',8.55,1.8,6.9);
 }
 
 /* ---------- original arched trim over the master-bedroom window: kept on the as-drawn neighbours only ---------- */
