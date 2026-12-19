@@ -894,13 +894,12 @@ const NBS=[{N:makeNb(10,0x9a2f2a),id:'tNb'},{N:makeNb(-10,0xd9d6cf),id:'tNbL'}];
 window.__lanaiBoxes.forEach(m=>m.parent.remove(m));   // removed from the middle house only (neighbours keep theirs)
 for(const {N} of NBS)N.root.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(fz):fz(o.material)});
 
-/* ---------- terrace over the lanai (middle house only) + alternating-tread stair up from the back yard ---------- */
+/* ---------- terrace over the lanai (middle house only) + steep space-saver stair up from the back yard ---------- */
 window.__trellis.forEach(m=>m.parent.remove(m));
 {
   const gS=G.gf,gT=G.f2,TX0=-0.3,TX1=1.4,TZ0=2.3,TZ1=5.75,TY=3.0;          // terrace floor level with the 2nd floor
   const iron=mat(0x1d1d1f,{roughness:.45,metalness:.55}),tread=mat(0x8a5a36,{roughness:.6});
-  // columns + beams carrying the slab (on the fence side; the house wall carries the other side)
-  for(const [z0,z1] of[[TZ0,TZ0+0.25],[TZ1-0.25,TZ1]])box(gS,TX0+0.02,TX0+0.27,0,2.72,z0,z1,M.wall);
+  // beams carrying the slab: no free-standing posts; the fence-side beam bears on the raised concrete boundary wall, the house wall carries the other side
   box(gS,TX0,TX0+0.27,2.5,2.72,TZ0,TZ1,M.wall);box(gS,TX0,TX1,2.5,2.72,TZ0,TZ0+0.2,M.wall);box(gS,0.63,TX1,2.5,2.72,TZ1-0.2,TZ1,M.wall);
   // slab: tiled top, white underside, trim fascia
   const tt=cnv(128,128,x=>{x.fillStyle='#d6cfc2';x.fillRect(0,0,128,128);x.fillStyle='#b4ab9c';for(let i=0;i<=128;i+=64){x.fillRect(i-1,0,2,128);x.fillRect(0,i-1,128,2)}});
@@ -912,9 +911,9 @@ window.__trellis.forEach(m=>m.parent.remove(m));
     const n=Math.max(2,Math.round((b-a)/0.11));for(let i=0;i<=n;i++){const p=a+(b-a)*i/n;lb(gT,dir,c,p-0.009,p+0.009,TY+0.08,TY+1.0,-0.009,0.009,iron)}
     for(const p of[a,b])lb(gT,dir,c,p-0.025,p+0.025,TY,TY+1.05,-0.025,0.025,iron)};
   rail('x',TZ0+0.06,TX0+0.06,TX1);
-  // fence side: the concrete boundary wall rises to a solid parapet along the terrace (+4.10)
-  box(G.fence,-0.45,-0.3,1.9,TY+1.1,TZ0-0.1,TZ1+0.1,M.fence);box(G.fence,-0.48,-0.27,TY+1.1,TY+1.16,TZ0-0.13,TZ1+0.13,M.trim);
-  // ---- alternating-tread space-saver stair (per reference photo) at the back: oak treads on black steel wedges, fixed to the raised fence wall,
+  // fence side: the concrete boundary wall rises to a solid parapet (+4.10) along the terrace and on to the rear fence
+  box(G.fence,-0.45,-0.3,1.9,TY+1.1,TZ0-0.1,8.075,M.fence);box(G.fence,-0.48,-0.27,TY+1.1,TY+1.16,TZ0-0.13,8.105,M.trim);
+  // ---- space-saver stair (per reference photo) at the back: oak treads on black steel wedges, fixed to the raised fence wall,
   //      rising from the rear deck straight up to the back edge of the terrace (no opening in the terrace floor)
   const Y0=0.18,ZF=7.1,TN=Math.tan(66*Math.PI/180),NR=14,RS=(TY-Y0)/NR,XW=-0.3,XO=0.26,XM=-0.02;   // wall face, outer edge, centre spine
   const zOf=y=>ZF-(y-Y0)/TN,yOf=z=>Y0+(ZF-z)*TN;
@@ -923,19 +922,17 @@ window.__trellis.forEach(m=>m.parent.remove(m));
   const nc=o=>{o.userData.nc=true;o.castShadow=o.receiveShadow=true;return o};
   const ext=(pts,x0,x1,m)=>{const sh=new THREE.Shape();pts.forEach(([z,y],i)=>i?sh.lineTo(-z,y):sh.moveTo(-z,y));sh.closePath();   // (plan z, y) outline, extruded across x0…x1
     const g=new THREE.ExtrudeGeometry(sh,{depth:x1-x0,bevelEnabled:false});g.rotateY(-Math.PI/2);const o=nc(new THREE.Mesh(g,m));o.position.x=x1;S.add(o);return o};
-  // treads alternate wall side / open side; each sits on a black tapered bracket that also forms the zig-zag spine
-  for(let k=1;k<NR;k++){const y=Y0+k*RS,zc=zOf(y)+0.03,wall=k%2===1,x0=wall?XW:XM-0.03,x1=wall?XM+0.03:XO,D=0.26,T=0.045;
+  // full-width oak treads, each on a black tapered bracket down the centre that forms the zig-zag spine
+  for(let k=1;k<NR;k++){const y=Y0+k*RS,zc=zOf(y)+0.03,x0=XW,x1=XO,D=0.2,T=0.045;
     const t=nc(new THREE.Mesh(new THREE.BoxGeometry(x1-x0,T,D),oak));t.position.set((x0+x1)/2,y-T/2,-zc);S.add(t);
     const yb=y-T,h=Math.min(0.24,yb-Y0);
-    ext([[zc-D/2+0.02,yb],[zc+D/2-0.02,yb],[zc+0.04,yb-h],[zc-0.02,yb-h]],x0+0.03,x1-0.03,blk)}
+    ext([[zc-D/2+0.02,yb],[zc+D/2-0.02,yb],[zc+0.04,yb-h],[zc-0.02,yb-h]],XM-0.09,XM+0.09,blk);
+    nc(box(S,XW,XW+0.02,yb-0.12,yb,zc-0.06,zc+0.06,blk))}                                                // wall cleat
   ext([[ZF+0.12,Y0],[ZF-0.05,Y0],[ZF-0.05,Y0+0.2],[ZF+0.12,Y0+0.2]],XW,XO,blk);                    // floor shoe
   // black steel handrail on the open side: square rail parallel to the pitch, posts on every open-side tread
   {const rx=XO-0.02,H=0.9,a=new THREE.Vector3(rx,Y0+0.2+H,-(zOf(Y0+0.2)+0.12)),b=new THREE.Vector3(rx,TY+H+0.12,-(zOf(TY)-0.02)),d=b.clone().sub(a);
    const r=nc(new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,d.length()),blk));r.position.copy(a).add(b).multiplyScalar(0.5);r.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.clone().normalize());S.add(r);
    for(let k=2;k<NR;k+=2){const y=Y0+k*RS,z=zOf(y)+0.03,top=y+H+(0.12*(k/NR));const p=nc(new THREE.Mesh(new THREE.BoxGeometry(0.025,top-y,0.025),blk));p.position.set(rx,(y+top)/2,-z);S.add(p)}}
-  // the concrete fence wall steps up beside the stair, its top following the pitch (+1.1 m), down to the normal 2.5 m fence
-  {const zE=ZF-(2.5-1.1-Y0)/TN;ext([[TZ1,1.9],[TZ1,TY+1.1],[zE,2.5],[zE,1.9]],-0.45,-0.3,M.fence);
-   const cap=[[TZ1,TY+1.1],[zE,2.5]];ext([[cap[0][0],cap[0][1]],[cap[1][0],cap[1][1]],[cap[1][0],cap[1][1]+0.06],[cap[0][0],cap[0][1]+0.06]],-0.48,-0.27,M.trim)}
   // black up/down cylinder wall light above the top of the stair
   {const lt=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffc77a,emissiveIntensity:2});
    const c=nc(new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.24,20),blk));c.position.set(-0.22,3.75,-5.55);G.fence.add(c);
@@ -943,6 +940,28 @@ window.__trellis.forEach(m=>m.parent.remove(m));
    box(G.fence,-0.3,-0.25,3.73,3.77,5.53,5.57,blk)}
   const lad={k:1,target:1,x0:XW,x1:XO+0.04,zAt:y=>zOf(y)+0.08,topZ:TZ1-0.3};window.__ladder=lad;lad.update=()=>{};
   rail('x',TZ1-0.06,XO+0.08,TX1);                                                                   // terrace back railing, open where the stair arrives
+  // small potted plants on the terrace: along the front railing and the house wall, keeping the path from the stair clear
+  {const P=new THREE.Group();gT.add(P);const nc2=o=>{o.userData.nc=true;o.castShadow=true;o.receiveShadow=true;P.add(o);return o};
+   const terra=mat(0xb5653c,{roughness:.85}),cream=mat(0xefe9dd,{roughness:.6}),charc=mat(0x3a3a3c,{roughness:.7}),soil=mat(0x4a3526,{roughness:1});
+   const greens=[0x3f7a32,0x5b9a3c,0x2f6a2a,0x76a84a].map(c=>mat(c,{roughness:.75})),blade=mat(0x4c7d3a,{roughness:.7,side:THREE.DoubleSide});
+   const flowerM=[0xe5487a,0xf2c14e,0xffffff,0xd9534f].map(c=>mat(c,{roughness:.6}));
+   let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+   const pot=(x,z,r,h,m)=>{const p=nc2(new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.78,h,20),m));p.position.set(x,TY+h/2,-z);
+     const s=nc2(new THREE.Mesh(new THREE.CylinderGeometry(r*0.92,r*0.92,0.01,20),soil));s.position.set(x,TY+h-0.02,-z);return TY+h-0.02};
+   const bush=(x,z,y,r,n)=>{for(let i=0;i<n;i++){const a=rnd()*6.28,d=rnd()*r*0.5,b=nc2(new THREE.Mesh(new THREE.SphereGeometry(r*(0.45+rnd()*0.3),10,8),greens[i%4]));
+     b.position.set(x+Math.cos(a)*d,y+r*0.45+rnd()*r*0.5,-z+Math.sin(a)*d)}};
+   const flowers=(x,z,y,r,m)=>{for(let i=0;i<9;i++){const a=rnd()*6.28,d=rnd()*r*0.8,f=nc2(new THREE.Mesh(new THREE.SphereGeometry(0.022,6,5),m));
+     f.position.set(x+Math.cos(a)*d,y+r*0.75+rnd()*r*0.45,-z+Math.sin(a)*d)}};
+   const snake=(x,z,y,h)=>{for(let i=0;i<7;i++){const b=nc2(new THREE.Mesh(new THREE.PlaneGeometry(0.05,h*(0.6+rnd()*0.4)),blade));const hh=b.geometry.parameters.height;
+     b.position.set(x+(rnd()-.5)*0.08,y+hh/2,-z+(rnd()-.5)*0.08);b.rotation.set((rnd()-.5)*0.25,rnd()*3.14,(rnd()-.5)*0.25)}};
+   // front railing row
+   [[0.15,'b',terra,0],[0.5,'f',cream,0],[0.85,'s',charc,0],[1.2,'f',terra,1]].forEach(([x,t,m,fi])=>{const z=2.52,y=pot(x,z,0.12,0.22,m);
+     if(t==='s')snake(x,z,y,0.5);else{bush(x,z,y,0.15,6);if(t==='f')flowers(x,z,y,0.15,flowerM[fi])}});
+   // along the house wall
+   [[3.3,'b',cream],[4.0,'f',terra],[4.7,'s',cream]].forEach(([z,t,m],i)=>{const x=1.22,y=pot(x,z,0.13,0.26,m);
+     if(t==='s')snake(x,z,y,0.6);else{bush(x,z,y,0.17,7);if(t==='f')flowers(x,z,y,0.17,flowerM[2])}});
+   // tall leafy pot in the front corner by the parapet
+   {const x=-0.12,z=2.6,y=pot(x,z,0.15,0.34,charc);bush(x,z,y,0.2,8);bush(x,z,y+0.22,0.14,4)}}
   label(G.lf2,'Terrace',0.95,TY+0.9,3.4);label(G.lgf,'Space-saver stair',0.0,2.2,6.5);
 }
 
