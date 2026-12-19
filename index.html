@@ -103,6 +103,13 @@ body.min #panel{display:none}body.min #show{display:block}
   <div class="sun"><input type="range" id="sun" min="6" max="18" step="0.25" value="9.5" aria-label="Time of day"><output id="sunv">9:30</output></div>
   <label class="tog"><input type="checkbox" id="tEve"> Evening lighting</label>
 
+  <h2>Smoke test</h2>
+  <label class="tog"><input type="checkbox" id="tSmoke" checked> Smoke at the dog areas</label>
+  <div class="sun"><label for="windDir" style="font-size:13px">Wind from</label><select id="windDir" style="flex:1;min-height:34px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;padding:0 8px">
+    <option value="0">North</option><option value="45" selected>North-east (amihan)</option><option value="90">East</option><option value="135">South-east</option>
+    <option value="180">South</option><option value="225">South-west (habagat)</option><option value="270">West</option><option value="315">North-west</option></select></div>
+  <div class="sun"><input type="range" id="windSp" min="0" max="6" step="0.5" value="2" aria-label="Wind speed"><output id="windv">2 m/s</output></div>
+
   <h2>Key figures</h2>
   <dl>
     <dt>Lot</dt><dd>10.00 × 11.00 m (110 sq.m.)</dd>
@@ -1140,10 +1147,10 @@ window.__cal=(()=>{
    run(g,'x',8.075,-10.375,-2.375);run(g,'x',8.075,-2.375,-0.5)}   // rear of house 4, then the open lot between houses 4 and 2 up to our 3 m fence                                                   // house 4's rear line (house 2 backs onto our 3 m fence and house 15's)
 }
 /* ---------- lot 3 (between houses 4 and 2): covered parking — corrugated metal roof on a steel frame, full lot width,
-   from 3.50 behind the front line to 2.00 short of the rear fence (open space at the back), 4.0 m high at the front falling to 3.7 m ---------- */
+   from 3.50 behind the front line to 2.00 short of the rear fence (open space at the back), 2.5 m high at the front rising to 3.0 m at the back ---------- */
 {
   const g=new THREE.Group();window.__cal.root.add(g);
-  const X0=-2.375,X1=5.625,ZF=15.5,ZR=10.0,HF=4.0,HR=3.7,stl=mat(0x2f3134,{roughness:.5,metalness:.6});
+  const X0=-2.375,X1=5.625,ZF=15.5,ZR=10.0,HF=2.5,HR=3.0,stl=mat(0x2f3134,{roughness:.5,metalness:.6});
   box(g,X0+0.08,X1-0.08,0,0.06,8.0,19,M.conc);                                                   // concrete floor over the whole lot
   const yAt=z=>HR+(HF-HR)*(z-ZR)/(ZF-ZR);
   for(const z of[ZF-0.1,(ZF+ZR)/2,ZR+0.1])for(const x of[X0+0.2,(X0+X1)/2,X1-0.2]){const h=yAt(z)-0.16;box(g,x-0.05,x+0.05,0,h,z-0.05,z+0.05,stl)}   // square steel posts
@@ -1156,18 +1163,18 @@ window.__cal=(()=>{
   const sheet=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+0.3,0.03,L),[stl,stl,new THREE.MeshStandardMaterial({map:tex,roughness:.45,metalness:.55}),mat(0xa9aeb3,{roughness:.6,metalness:.4}),stl,stl]);
   sheet.position.set((X0+X1)/2,yc,-zc);sheet.rotation.x=th;sheet.castShadow=sheet.receiveShadow=true;g.add(sheet);
   for(let i=0;i<=6;i++){const z=ZR+(ZF-ZR)*i/6;const p=new THREE.Mesh(new THREE.BoxGeometry(X1-X0,0.08,0.05),stl);p.position.set((X0+X1)/2,yAt(z)-0.07,-z);p.castShadow=true;g.add(p)}
-  const gut=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+0.3,0.1,0.1),stl);gut.position.set((X0+X1)/2,HR-0.06-(0.2*Math.tan(th)),-(ZR-0.2));g.add(gut);   // rear gutter
-  // 3 m wide × 2 m deep toilet attached at the back of the parking, 1 m in from the right-hand lot line (seen from the street), 3 m high, corrugated metal roof
+  const gut=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+0.3,0.1,0.1),stl);gut.position.set((X0+X1)/2,HF-0.06+(0.2*Math.tan(th)),-(ZF+0.2));g.add(gut);   // gutter along the low front edge
+  // 3 m wide × 2 m deep toilet attached at the back of the parking, 1 m in from the right-hand lot line (seen from the street), 2.5 m high, corrugated metal roof
   {const xa=X0+1.0,xb=xa+3.0,z0=8.15,z1=10.15,tw=mat(0xe9e2d2),t=0.12,DZ0=9.3,DZ1=10.0;
-   box(g,xa,xb,0,3.0,z0,z0+t,tw);box(g,xa,xa+t,0,3.0,z0,z1,tw);box(g,xa,xb,0,3.0,z1-t,z1,tw);          // back, right and front walls
-   box(g,xb-t,xb,0,3.0,z0,DZ0,tw);box(g,xb-t,xb,0,3.0,DZ1,z1,tw);box(g,xb-t,xb,2.1,3.0,DZ0,DZ1,tw);      // left wall with the door opening
+   box(g,xa,xb,0,2.5,z0,z0+t,tw);box(g,xa,xa+t,0,2.5,z0,z1,tw);box(g,xa,xb,0,2.5,z1-t,z1,tw);          // back, right and front walls
+   box(g,xb-t,xb,0,2.5,z0,DZ0,tw);box(g,xb-t,xb,0,2.5,DZ1,z1,tw);box(g,xb-t,xb,2.1,2.5,DZ0,DZ1,tw);      // left wall with the door opening
    box(g,xb-0.08,xb-0.04,0.06,2.1,DZ0,DZ1,M.door);                                                       // door on the left side (walk-through)
    box(g,xa+t,xb-t,0.06,0.09,z0+t,z1-t,mat(0xd9dadc,{roughness:.4}));                                     // tiled floor
    box(g,xa+0.25,xa+0.65,0.09,0.5,z0+t,z0+t+0.55,M.white);box(g,xb-0.75,xb-0.3,0.75,0.9,z0+t,z0+t+0.4,M.white);   // WC and basin
-   box(g,xb-0.01,xb+0.01,2.2,2.75,8.4,9.1,stl);box(g,xb+0.01,xb+0.05,2.15,2.2,8.35,9.15,M.trim);         // high window on the left side (as seen from the street)
+   box(g,xb-0.01,xb+0.01,1.8,2.25,8.4,9.1,stl);box(g,xb+0.01,xb+0.05,1.75,1.8,8.35,9.15,M.trim);         // high window on the left side (as seen from the street)
    const tt=tex.clone();tt.needsUpdate=true;tt.repeat.set(3.3/0.76,1);
    const rs=new THREE.Mesh(new THREE.BoxGeometry(3.3,0.03,2.25),[stl,stl,new THREE.MeshStandardMaterial({map:tt,roughness:.45,metalness:.55}),mat(0xa9aeb3,{roughness:.6,metalness:.4}),stl,stl]);
-   rs.position.set((xa+xb)/2,3.03,-(z0+z1)/2);rs.rotation.x=Math.atan(0.1/2.0);rs.castShadow=rs.receiveShadow=true;g.add(rs)}
+   rs.position.set((xa+xb)/2,2.53,-(z0+z1)/2);rs.rotation.x=Math.atan(0.1/2.0);rs.castShadow=rs.receiveShadow=true;g.add(rs)}
 }
 /* ---------- dogs: two at the back of house 2 (rear end of its side passage), four at the rear right of house 13 (left neighbour) ---------- */
 {
@@ -1181,6 +1188,66 @@ window.__cal=(()=>{
   dog(N,8.0,7.5,0.0,0xb07a45,0x6d4422,1.0,'sit',2.9);
   dog(N,8.85,7.6,0.0,0xf2efe8,0x2a2a2a,0.85,'lie',-1.9);
 }
+/* ---------- smoke test at the dog areas: particles carried by an adjustable wind, to see where it drifts ----------
+   compass in this model: north = toward the front street (−z plan), west = +x. Buildings and fences don't block the smoke. */
+window.__smoke=(()=>{
+  const N=2600,SRC=[{x:6.7,z:9.3},{x:-1.6,z:7.0}];                       // house 2 side passage, house 13 rear-right corner (world plan coords)
+  const pos=new Float32Array(N*3),size=new Float32Array(N),alpha=new Float32Array(N),vel=new Float32Array(N*3),age=new Float32Array(N),life=new Float32Array(N),ox=new Float32Array(N),oz=new Float32Array(N),FADE=4.0;   // smoke has dissolved by about 4 m from its source
+  for(let i=0;i<N;i++){life[i]=0;age[i]=1;pos[i*3+1]=-50}
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('aSize',new THREE.BufferAttribute(size,1));geo.setAttribute('aAlpha',new THREE.BufferAttribute(alpha,1));
+  const tex=cnv(128,128,x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.45,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+  const matS=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTex:{value:tex},uScale:{value:600},uCol:{value:new THREE.Color(0xe6e6e4)}},
+    vertexShader:'attribute float aSize;attribute float aAlpha;varying float vA;uniform float uScale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=aSize*uScale/max(0.1,-mv.z);vA=aAlpha;gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform sampler2D uTex;uniform vec3 uCol;varying float vA;void main(){vec4 t=texture2D(uTex,gl_PointCoord);float a=t.a*vA;if(a<0.003)discard;gl_FragColor=vec4(uCol*(0.85+0.15*t.r),a);}'});
+  const pts=new THREE.Points(geo,matS);pts.frustumCulled=false;pts.userData.nc=true;pts.renderOrder=5;scene.add(pts);
+  const S={on:true,from:45,speed:2.0,acc:[0,0]};                                 // wind FROM this compass bearing (45 = north-east, the amihan), m/s
+  let next=0;
+  const emit=s=>{for(let k=0;k<N;k++){const i=(next+k)%N;if(age[i]>=life[i]){next=(i+1)%N;
+      pos[i*3]=s.x+(Math.random()-.5)*0.6;pos[i*3+1]=0.35+Math.random()*0.2;pos[i*3+2]=-(s.z+(Math.random()-.5)*0.6);
+      vel[i*3]=(Math.random()-.5)*0.2;vel[i*3+1]=0.8+Math.random()*0.35;vel[i*3+2]=(Math.random()-.5)*0.2;age[i]=0;life[i]=10+Math.random()*4;ox[i]=s.x;oz[i]=-s.z;return}}};
+  // obstacles: world boxes of the solid parts of the scene (walls, fences, slabs, roofs), hashed on a 1 m grid; rebuilt when visibility changes
+  let grid=null;const GC=1.0,key=(i,k)=>i*4096+k;
+  const vis=o=>{while(o){if(!o.visible)return false;o=o.parent}return true};
+  const build=()=>{grid=new Map();const bb=new THREE.Box3();scene.updateMatrixWorld(true);
+    scene.traverse(o=>{if(!o.isMesh||o.userData.nc||o===pts)return;const gt=o.geometry.type;
+      if(gt!=='BoxGeometry'&&gt!=='ExtrudeGeometry'&&gt!=='BufferGeometry')return;if(!vis(o))return;
+      bb.setFromObject(o);if(bb.max.y<0.35||bb.isEmpty())return;
+      const b={x0:bb.min.x,x1:bb.max.x,y0:bb.min.y,y1:bb.max.y,z0:bb.min.z,z1:bb.max.z};
+      const i0=Math.floor(b.x0/GC),i1=Math.floor(b.x1/GC),k0=Math.floor(b.z0/GC),k1=Math.floor(b.z1/GC);
+      if((i1-i0+1)*(k1-k0+1)>900)return;                                               // skip ground-sized pieces
+      for(let i=i0;i<=i1;i++)for(let k=k0;k<=k1;k++){const kk=key(i+2048,k+2048);let c=grid.get(kk);if(!c)grid.set(kk,c=[]);c.push(b)}})};
+  const hit=(x,y,z)=>{const c=grid.get(key(Math.floor(x/GC)+2048,Math.floor(z/GC)+2048));if(!c)return false;
+    for(const b of c)if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1&&z>b.z0&&z<b.z1)return true;return false};
+  const update=dt=>{
+    if(S.on&&(!grid||api.dirty)){build();api.dirty=false}
+    if(_reduce&&S.on)dt*=0.5;
+    matS.uniforms.uScale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
+    // wind FROM bearing b (clockwise from north) moves the air toward b+180°; with north = −z and east = −x in plan, that is (sin b, cos b)
+    const b=S.from*Math.PI/180,mx=Math.sin(b)*S.speed,mz=Math.cos(b)*S.speed;
+    if(S.on){for(const s of SRC){s.acc=(s.acc||0)+dt*30;while(s.acc>1){s.acc-=1;emit(s)}}}
+    for(let i=0;i<N;i++){
+      if(age[i]>=life[i]){alpha[i]=0;continue}
+      age[i]+=dt;const t=age[i]/life[i],y=pos[i*3+1],prof=0.45+0.55*Math.min(1,y/3.5);
+      vel[i*3]+=(Math.random()-.5)*1.6*dt;vel[i*3+2]+=(Math.random()-.5)*1.6*dt;vel[i*3+1]+=(Math.random()-.5)*0.8*dt-0.06*dt;  // eddies, slowly losing lift
+      vel[i*3]*=1-0.4*dt;vel[i*3+2]*=1-0.4*dt;vel[i*3+1]*=1-0.15*dt;
+      // move one axis at a time so the smoke slides along walls, fences and roofs instead of passing through them
+      const px=pos[i*3],pz=pos[i*3+2],nx=px+(vel[i*3]+mx*prof)*dt,nz=pz+(vel[i*3+2]-mz*prof)*dt,ny=Math.max(0.15,y+vel[i*3+1]*dt);
+      let bl=false;
+      if(hit(nx,y,pz)){vel[i*3]*=-0.3;bl=true}else pos[i*3]=nx;
+      if(hit(pos[i*3],y,nz)){vel[i*3+2]*=-0.3;bl=true}else pos[i*3+2]=nz;
+      if(hit(pos[i*3],ny,pos[i*3+2])){vel[i*3+1]=ny>y?-0.05:0.05}else pos[i*3+1]=ny;
+      if(bl)vel[i*3+1]+=0.9*dt;                                                       // held back by a wall: it piles up and rolls over the top
+      size[i]=0.8+2.2*Math.sqrt(t)+0.2*S.speed*t;
+      const dd=Math.hypot(pos[i*3]-ox[i],pos[i*3+1]-0.4,pos[i*3+2]-oz[i]),fd=1-dd/FADE;if(fd<=0){age[i]=life[i];alpha[i]=0;continue}
+      alpha[i]=0.16*Math.min(1,age[i]/0.6)*Math.pow(1-t,1.5)*fd*fd}   // very light haze, gone a few metres out
+    geo.attributes.position.needsUpdate=geo.attributes.aSize.needsUpdate=geo.attributes.aAlpha.needsUpdate=true};
+  const clear=()=>{for(let i=0;i<N;i++){age[i]=life[i]=1;alpha[i]=0}geo.attributes.aAlpha.needsUpdate=true};
+  const api={S,update,clear,pts,dirty:true};return api})();
+{const C=window.__smoke,on=document.getElementById('tSmoke'),dir=document.getElementById('windDir'),sp=document.getElementById('windSp'),sv=document.getElementById('windv');
+ on.addEventListener('change',()=>{C.S.on=on.checked;if(!on.checked)C.clear()});
+ dir.addEventListener('change',()=>{C.S.from=+dir.value});
+ const show=()=>{C.S.speed=+sp.value;sv.textContent=sp.value+' m/s'};sp.addEventListener('input',show);show()}
 /* ---------- white car parked at the curb in front of the house (clear of the driveway and person gate; sidewalk stays open) ---------- */
 {const W=window.__streetCar=new THREE.Group(),c=G.car.clone(),wm=mat(0xf4f4f2,{roughness:.3,metalness:.4});
  c.visible=true;c.position.set(-0.62,0,-0.55);c.traverse(o=>{if(o.isMesh&&o.material===M.car)o.material=wm});
@@ -1190,7 +1257,7 @@ window.__cal=(()=>{
 /* ---------- UI ---------- */
 let view='ext';
 const tLa=document.getElementById('tLaun'),tB=document.getElementById('tBack'),tY=document.getElementById('tYard'),tP=document.getElementById('tPpl'),tFe=document.getElementById('tFence'),tN=document.getElementById('tNb'),tNL=document.getElementById('tNbL'),tA=document.getElementById('tAttic'),tR=document.getElementById('tRoof'),tL=document.getElementById('tLabels'),tC=document.getElementById('tCar'),tF=document.getElementById('tFurn');
-function apply(){
+function apply(){if(window.__smoke)window.__smoke.dirty=true;
   const at=tA.checked;if(!at&&view==='attic')view='ext';
   const ext=view==='ext',av=view==='attic';
   G.roof.visible=ext&&!at&&tR.checked;G.gable.visible=ext&&!at;
@@ -1409,7 +1476,7 @@ let lastT=performance.now();
 const _cd=new THREE.Vector3();
 function frame(now){
 const dt=Math.min(0.05,Math.max(0,(now-lastT)/1000));lastT=now;
-  updateWalkers(dt);if(window.__ladder)window.__ladder.update(dt);
+  updateWalkers(dt);if(window.__ladder)window.__ladder.update(dt);if(window.__smoke)window.__smoke.update(dt);
   if(window.__walkOn){
     walkStep(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return}
   if(tw){const k=Math.min(1,(now-tw.s)/800),e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null}
