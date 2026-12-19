@@ -288,8 +288,19 @@ function rod(g,x0,y0,x1,y1,z,m){const L=Math.hypot(x1-x0,y1-y0),r=new THREE.Mesh
   const sph=(g,x,y,z,r,m)=>{const s=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);s.position.set(x,y,-z);s.castShadow=s.receiveShadow=true;g.add(s)};
   window.__lot(g,true);
   // sidewalk, road
-  box(g,-25,45,0,0.12,-4.3,-3,M.walk);box(g,-25,45,-0.02,0.02,-11.3,-4.3,M.road,false);
-  for(let x=-24;x<45;x+=4)box(g,x,x+2,0.02,0.03,-7.9,-7.75,M.line,false);
+  // street network around Block 2 (per the map): front street, back street, and the street that loops round the
+  // west end of the block just past house 15, with rounded corners; sidewalks wrap the block end
+  {const rr=(sh,x0,x1,z0,z1,rW,rE,hole)=>{const P=hole?new THREE.Path():sh;   // rounded rect in (x, plan z); rW/rE = radius at the west (+x) / east corners
+     P.moveTo(x0+rE,z0);P.lineTo(x1-rW,z0);if(rW)P.absarc(x1-rW,z0+rW,rW,-Math.PI/2,0,false);P.lineTo(x1,z1-rW);if(rW)P.absarc(x1-rW,z1-rW,rW,0,Math.PI/2,false);
+     P.lineTo(x0+rE,z1);if(rE)P.absarc(x0+rE,z1-rE,rE,Math.PI/2,Math.PI,false);P.lineTo(x0,z0+rE);if(rE)P.absarc(x0+rE,z0+rE,rE,Math.PI,1.5*Math.PI,false);if(hole)sh.holes.push(P);return P};
+   const slab=(sh,y0,h,m,shadow)=>{const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false,curveSegments:24});geo.rotateX(-Math.PI/2);const me=new THREE.Mesh(geo,m);me.position.y=y0;me.receiveShadow=true;me.castShadow=!!shadow;g.add(me);return me};
+   const XE=-25,XS=21.625,XR=22.925,XW=29.925;                                  // block end lot line, sidewalk edge, far edge of the west street
+   const walk=new THREE.Shape();rr(walk,XE,XR,-4.3,20.3,3.0,0);rr(walk,XE+0.01,XS,-3,19,0.3,0,true);slab(walk,0,0.12,M.walk);
+   const road=new THREE.Shape();rr(road,XE,XW,-11.3,27.3,10,0);rr(road,XE+0.01,XR,-4.3,20.3,3.0,0,true);slab(road,-0.02,0.04,M.road);
+   for(let x=-24;x<19;x+=4){box(g,x,x+2,0.02,0.03,-7.9,-7.75,M.line,false);box(g,x,x+2,0.02,0.03,23.72,23.88,M.line,false)}
+   for(let z=-1;z<17;z+=4)box(g,26.35,26.5,0.02,0.03,z,z+2,M.line,false);
+   for(let i=0;i<5;i++)for(const [cz,sg] of[[-1.3,-1],[17.3,1]]){const a=(i+0.5)/5*Math.PI/2,R=6.5,cx=19.925;   // dashes round the two bends
+     const d=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.01,1.1),M.line);d.position.set(cx+R*Math.sin(a),0.025,-(cz+sg*R*Math.cos(a)));d.rotation.y=Math.PI/2+(sg<0?a:-a);g.add(d)}}
   const tree=(x,z,h,r)=>{const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.14,h,10),M.trunk);tr.position.set(x,h/2,-z);tr.castShadow=true;g.add(tr);sph(g,x,h+r*0.6,z,r,M.leaf);sph(g,x+0.4,h+r*0.3,z+0.3,r*0.7,M.leaf2)};
   tree(8.6,-2.3,2.6,1.0);tree(18.6,-2.3,2.4,0.9);tree(-1.4,-2.3,2.4,0.9);
 }
@@ -757,26 +768,23 @@ function updateWalkers(dt){
     for(let i=0;i<n;i++){const lg=new THREE.Group();lg.rotation.y=i/n*Math.PI*2+rnd();const tg=new THREE.Group();tg.rotation.z=tilt*(0.6+rnd()*0.6);
       const lf=new THREE.Mesh(leafG,m),hh=h*(0.7+rnd()*0.4);lf.scale.set(w,hh/2,0.025);lf.position.y=hh/2;lf.castShadow=true;tg.add(lf);lg.add(tg);pv.add(lg)}g.add(pv)};
   const pot=(x,z,y,r,h)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.8,h,18),M.white);p.position.set(x,y+h/2,-z);p.castShadow=true;g.add(p)};
-  // coconut palm in the corner of the rear and left fences
-  {const bx=-0.08,bz=7.72,H=8.0,top=[bx+0.35,H,bz-0.3];
-   const bark=mat(0x8a7357,{roughness:.95}),ring=mat(0x6e5a43,{roughness:.95}),frondM=mat(0x4f8a34,{roughness:.8,side:THREE.DoubleSide}),rach=mat(0x7c8a3a,{roughness:.8}),nut=mat(0x6b7b2a,{roughness:.7});
-   box(g,bx-0.25,bx+0.22,DH,DH+0.02,bz-0.22,bz+0.19,mat(0x4a3526),false);                                   // soil opening in the deck
-   // gently curving trunk built from tapered segments with growth rings
-   const N=16,pts=[];for(let i=0;i<=N;i++){const t=i/N;pts.push(new THREE.Vector3(bx+(top[0]-bx)*(t*t),DH+(H-DH)*t,-(bz+(top[2]-bz)*Math.sin(t*Math.PI/2))))}
-   for(let i=0;i<N;i++){const A=pts[i],B=pts[i+1],d=B.clone().sub(A),r0=0.17-0.07*i/N,r1=0.17-0.07*(i+1)/N;
-     const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,d.length(),12),bark);m.position.copy(A).add(B).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.castShadow=true;g.add(m);
-     const rg=new THREE.Mesh(new THREE.TorusGeometry(r1+0.005,0.012,6,14),ring);rg.position.copy(B);rg.quaternion.copy(m.quaternion);rg.rotateX(Math.PI/2);rg.userData.nc=true;g.add(rg)}
-   const crown=pts[N];
-   // coconuts under the crown
-   for(let i=0;i<6;i++){const a=i/6*Math.PI*2,c=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),nut);c.position.set(crown.x+Math.cos(a)*0.16,crown.y-0.22-(i%2)*0.1,crown.z+Math.sin(a)*0.16);c.castShadow=true;c.userData.nc=true;g.add(c)}
-   // arching fronds: rachis + V-shaped leaflet blades along a drooping curve
-   for(let i=0;i<13;i++){const fg=new THREE.Group();fg.position.copy(crown);fg.rotation.y=i/13*Math.PI*2+(i%2)*0.2;g.add(fg);
-     let x=0,y=0,ang=0.75-(i%3)*0.25;const L=0.3,n=8;
-     for(let k=0;k<n;k++){const dx=Math.cos(ang)*L,dy=Math.sin(ang)*L,mx=x+dx/2,my=y+dy/2,w=0.75*(1-k/n)+0.12;
-       const sg=new THREE.Group();sg.position.set(mx,my,0);sg.rotation.z=ang;fg.add(sg);
-       const rc=new THREE.Mesh(new THREE.BoxGeometry(L,0.03,0.03),rach);rc.castShadow=true;rc.userData.nc=true;sg.add(rc);
-       for(const sd of[-1,1]){const bl=new THREE.Mesh(new THREE.BoxGeometry(L*1.02,0.008,w/2),frondM);bl.position.z=sd*w/4;bl.rotation.x=sd*0.45;bl.castShadow=true;bl.userData.nc=true;sg.add(bl)}
-       x+=dx;y+=dy;ang-=0.22}}}
+  // Indian pine (Polyalthia longifolia, the columnar "Indian tree") in the corner of the rear and left fences:
+  // slim straight trunk inside a tall narrow spire of drooping dark-green leaves
+  const indianPine=(bx,bz,H,GY,seed)=>{const Y0=GY+0.75;
+   const bark=mat(0x6b5a48,{roughness:.95}),lv=[0x2c5a27,0x346a2d,0x27502a,0x3d7434].map(c=>mat(c,{roughness:.85,flatShading:true}));
+   box(g,bx-0.2,bx+0.2,GY,GY+0.02,bz-0.2,bz+0.2,mat(0x4a3526),false);                                    // soil patch
+   const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.1,H-GY,10),bark);tr.position.set(bx,(H+GY)/2,-bz);tr.castShadow=true;g.add(tr);
+   let sd=seed;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+   const prof=t=>0.5*Math.pow(1-t,0.8)*(t<0.15?0.45+t*3.65:1);                                         // widest low down, tapering to a point
+   for(let y=Y0;y<H;y+=0.3){const t=(y-Y0)/(H-Y0),r=prof(t)+0.05;
+     const c=new THREE.Mesh(new THREE.ConeGeometry(r*1.15,0.95,9,1),lv[Math.floor(rnd()*4)]);
+     c.position.set(bx+(rnd()-.5)*0.08,y,-bz+(rnd()-.5)*0.08);c.rotation.y=rnd()*6.28;c.castShadow=c.receiveShadow=true;c.userData.nc=true;g.add(c)}
+   // drooping leaf tufts hanging from the outline
+   for(let k=0;k<130;k++){const t=0.04+rnd()*0.9,y=Y0+t*(H-Y0),r=prof(t)*1.08,a=rnd()*6.28;
+     const lf=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.5,5),lv[k%4]);lf.position.set(bx+Math.cos(a)*r,y-0.28,-bz+Math.sin(a)*r);lf.rotation.set(Math.PI+(rnd()-.5)*0.3,0,(rnd()-.5)*0.3);
+     lf.castShadow=true;lf.userData.nc=true;g.add(lf)}
+   const tip=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.6,7),lv[1]);tip.position.set(bx,H+0.15,-bz);tip.userData.nc=true;g.add(tip)};
+  indianPine(-0.1,7.72,7.6,DH,11);window.__indianPine=indianPine;
   // (bamboo planter and fence vine by the lanai removed)
   // up/down wall lights on the rear fence over the sofa, with evening wash
   const lightM=glow(0xffd49a);
@@ -885,6 +893,8 @@ function updateWalkers(dt){
    box(g,7.52,7.56,0.18,py+0.02,7.68,7.72,pipe);
    box(g,7.52,7.64,0.18,0.22,7.68,7.9,pipe);box(g,7.6,8.05,0.18,0.22,7.86,7.9,pipe);
   }
+  // two more Indian pines beside the trash bin, along the rear fence
+  window.__indianPine(5.42,7.6,6.8,0.03,23);window.__indianPine(4.72,7.6,7.2,0.03,37);
   // wheeled outdoor trash bin to the left of the tool storage, handle and wheels at the wall side
   {const bin=mat(0x2f5a3c,{roughness:.6}),lid=mat(0x264a31,{roughness:.55}),bx0=5.92,bx1=6.48,bz0=7.33,bz1=7.88;   // front flush with the storage
    box(g,bx0,bx1,0.06,1.0,bz0,bz1,bin);
@@ -1095,8 +1105,6 @@ window.__cal=(()=>{
    WZ(gb,2.0,9.0,VR,Y2,YE,T,[W(9.5,10.4,3.85,D2)],-1);                          // 2F window over the passage
    B(gb,1.925,8.075,Y2,YE+0.25,VR-0.15,VR,cw);B(gb,1.9,8.1,YE+0.25,YE+0.31,VR-0.17,VR+0.02,M.trim);B(gb,7.925,8.075,Y2,YE,9.2,VR,cw);
    B(gb,2.3,3.5,Y2,Y2+0.45,9.4,10.6,M.bed)}
-  box(root,-25,45,0,0.12,19,20.3,M.walk);box(root,-25,45,-0.02,0.02,20.3,27.3,M.road,false);
-  for(let x=-24;x<45;x+=4)box(root,x,x+2,0.02,0.03,23.72,23.88,M.line,false);
   // where the walker is, for the level read-out
   const where=(x,y,z)=>{const v=19-z;if(v<3.4||v>10.9)return null;
     for(const a of PAIRS){const lx=x-a;if(lx<0||lx>8)continue;const u=lx;
@@ -1122,7 +1130,7 @@ window.__cal=(()=>{
   const front=(g,z,x0,x1,gates)=>{let p=x0;for(const [a,b,w] of gates){if(a>p+0.01)run(g,'x',z,p,a);gate(g,z,a,b,w);p=b}if(p<x1-0.01)run(g,'x',z,p,x1)};
   // house 15: lot x −0.375…9.625 in its own frame; the side shared with us already has our fence
   {const g=new THREE.Group();NBS[0].N.root.add(g);
-   front(g,-3,-0.15,9.625,[[-0.05,2.75,false],[3.2,4.2,true]]);run(g,'z',9.55,-3,8);run(g,'x',8.075,-0.25,9.625)}
+   front(g,-3,-0.15,11.55,[[-0.05,2.75,false],[3.2,4.2,true]]);run(g,'z',11.55,-3,8);run(g,'x',8.075,-0.25,11.55)}   // side fence carried out to the walkway of the west street
   // Calista houses: front line, both side lines (stopping at the firewall), rear where nothing stands yet
   {const g=new THREE.Group();window.__cal.root.add(g);
    for(const a of[-10.375,5.625]){const zf=19-0.075;
@@ -1130,6 +1138,36 @@ window.__cal=(()=>{
      const ext=a===5.625;                                                         // house 2 is built out to the rear fence
      run(g,'z',a+0.075,8.15,zf);run(g,'z',a+7.925,15.7,zf);if(!ext)run(g,'z',a+7.925,8.15,9.8)}
    run(g,'x',8.075,-10.375,-2.375);run(g,'x',8.075,-2.375,-0.5)}   // rear of house 4, then the open lot between houses 4 and 2 up to our 3 m fence                                                   // house 4's rear line (house 2 backs onto our 3 m fence and house 15's)
+}
+/* ---------- lot 3 (between houses 4 and 2): covered parking — corrugated metal roof on a steel frame, full lot width,
+   from 3.50 behind the front line to 2.00 short of the rear fence (open space at the back), 4.0 m high at the front falling to 3.7 m ---------- */
+{
+  const g=new THREE.Group();window.__cal.root.add(g);
+  const X0=-2.375,X1=5.625,ZF=15.5,ZR=10.0,HF=4.0,HR=3.7,stl=mat(0x2f3134,{roughness:.5,metalness:.6});
+  box(g,X0+0.08,X1-0.08,0,0.06,8.0,19,M.conc);                                                   // concrete floor over the whole lot
+  const yAt=z=>HR+(HF-HR)*(z-ZR)/(ZF-ZR);
+  for(const z of[ZF-0.1,(ZF+ZR)/2,ZR+0.1])for(const x of[X0+0.2,(X0+X1)/2,X1-0.2]){const h=yAt(z)-0.16;box(g,x-0.05,x+0.05,0,h,z-0.05,z+0.05,stl)}   // square steel posts
+  for(const z of[ZF-0.1,(ZF+ZR)/2,ZR+0.1]){const h=yAt(z)-0.16;box(g,X0+0.15,X1-0.15,h-0.18,h,z-0.04,z+0.04,stl)}                           // beams across the lot
+  // purlins and the corrugated sheet, on the slope
+  const th=Math.atan((HF-HR)/(ZF-ZR)),L=(ZF-ZR+0.4)/Math.cos(th),zc=(ZF+ZR)/2,yc=(HF+HR)/2;
+  const tex=cnv(256,32,x=>{const gr=x.createLinearGradient(0,0,64,0);gr.addColorStop(0,'#9ea4aa');gr.addColorStop(0.25,'#e3e7ea');gr.addColorStop(0.5,'#c4c9cd');gr.addColorStop(0.75,'#8f959b');gr.addColorStop(1,'#9ea4aa');
+    for(let i=0;i<4;i++){x.save();x.translate(i*64,0);x.fillStyle=gr;x.fillRect(0,0,64,32);x.restore()}});
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set((X1-X0+0.3)/0.76,1);
+  const sheet=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+0.3,0.03,L),[stl,stl,new THREE.MeshStandardMaterial({map:tex,roughness:.45,metalness:.55}),mat(0xa9aeb3,{roughness:.6,metalness:.4}),stl,stl]);
+  sheet.position.set((X0+X1)/2,yc,-zc);sheet.rotation.x=th;sheet.castShadow=sheet.receiveShadow=true;g.add(sheet);
+  for(let i=0;i<=6;i++){const z=ZR+(ZF-ZR)*i/6;const p=new THREE.Mesh(new THREE.BoxGeometry(X1-X0,0.08,0.05),stl);p.position.set((X0+X1)/2,yAt(z)-0.07,-z);p.castShadow=true;g.add(p)}
+  const gut=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+0.3,0.1,0.1),stl);gut.position.set((X0+X1)/2,HR-0.06-(0.2*Math.tan(th)),-(ZR-0.2));g.add(gut);   // rear gutter
+  // 3 m wide × 2 m deep toilet attached at the back of the parking, 1 m in from the right-hand lot line (seen from the street), 3 m high, corrugated metal roof
+  {const xa=X0+1.0,xb=xa+3.0,z0=8.15,z1=10.15,tw=mat(0xe9e2d2),t=0.12,DZ0=9.3,DZ1=10.0;
+   box(g,xa,xb,0,3.0,z0,z0+t,tw);box(g,xa,xa+t,0,3.0,z0,z1,tw);box(g,xa,xb,0,3.0,z1-t,z1,tw);          // back, right and front walls
+   box(g,xb-t,xb,0,3.0,z0,DZ0,tw);box(g,xb-t,xb,0,3.0,DZ1,z1,tw);box(g,xb-t,xb,2.1,3.0,DZ0,DZ1,tw);      // left wall with the door opening
+   box(g,xb-0.08,xb-0.04,0.06,2.1,DZ0,DZ1,M.door);                                                       // door on the left side (walk-through)
+   box(g,xa+t,xb-t,0.06,0.09,z0+t,z1-t,mat(0xd9dadc,{roughness:.4}));                                     // tiled floor
+   box(g,xa+0.25,xa+0.65,0.09,0.5,z0+t,z0+t+0.55,M.white);box(g,xb-0.75,xb-0.3,0.75,0.9,z0+t,z0+t+0.4,M.white);   // WC and basin
+   box(g,xb-0.01,xb+0.01,2.2,2.75,8.4,9.1,stl);box(g,xb+0.01,xb+0.05,2.15,2.2,8.35,9.15,M.trim);         // high window on the left side (as seen from the street)
+   const tt=tex.clone();tt.needsUpdate=true;tt.repeat.set(3.3/0.76,1);
+   const rs=new THREE.Mesh(new THREE.BoxGeometry(3.3,0.03,2.25),[stl,stl,new THREE.MeshStandardMaterial({map:tt,roughness:.45,metalness:.55}),mat(0xa9aeb3,{roughness:.6,metalness:.4}),stl,stl]);
+   rs.position.set((xa+xb)/2,3.03,-(z0+z1)/2);rs.rotation.x=Math.atan(0.1/2.0);rs.castShadow=rs.receiveShadow=true;g.add(rs)}
 }
 /* ---------- dogs: two at the back of house 2 (rear end of its side passage), four at the rear right of house 13 (left neighbour) ---------- */
 {
