@@ -623,16 +623,22 @@ function updateWalkers(dt){
 {
   const g=G.fence,T=0.15;
   // run of wall from a to b at height H; skipA/skipB leave out an end post that a taller run already provides
-  const run=(dir,c,a,b,H,skipA,skipB)=>{
-    lb(g,dir,c,a,b,0,H,-T/2,T/2,M.wall);
-    lb(g,dir,c,a,b,0,0.25,-T/2-0.02,T/2+0.02,M.base);
+  // the face toward the neighbours is left as bare, unpainted concrete; out = +1/−1 picks that side (x for side runs, plan z for the rear)
+  const bare=new THREE.MeshStandardMaterial({map:cnv(128,128,x=>{x.fillStyle='#a9a6a0';x.fillRect(0,0,128,128);for(let i=0;i<900;i++){const l=56+Math.random()*16;x.fillStyle=`hsl(40,4%,${l}%)`;x.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}
+    x.fillStyle='rgba(90,88,84,.35)';for(let y=0;y<128;y+=32)x.fillRect(0,y,128,1);for(let y=0;y<128;y+=32)for(let k=0;k<2;k++)x.fillRect(((y/32)%2?32:0)+k*64,y,1,32)}),roughness:.95});
+  window.__bareConc=bare;
+  const faced=(dir,out,m)=>{if(!out)return m;const a=[m,m,m,m,m,m];a[dir==='z'?(out>0?0:1):(out>0?5:4)]=bare;return a};
+  const facedPost=(dir,out,m)=>{if(!out)return m;const a=[bare,bare,m,bare,bare,bare];a[dir==='z'?(out>0?1:0):(out>0?4:5)]=m;return a};   // posts: only the inner face painted
+  const run=(dir,c,a,b,H,skipA,skipB,out=0)=>{
+    lb(g,dir,c,a,b,0,H,-T/2,T/2,faced(dir,out,M.wall));
+    lb(g,dir,c,a,b,0,0.25,-T/2-0.02,T/2+0.02,faced(dir,out,M.base));
     lb(g,dir,c,a-0.02,b+0.02,H,H+0.06,-T/2-0.03,T/2+0.03,M.trim);
     const n=Math.ceil((b-a)/3);
-    for(let i=0;i<=n;i++){if((i===0&&skipA)||(i===n&&skipB))continue;const p=a+(b-a)*i/n;lb(g,dir,c,p-0.125,p+0.125,0,H+0.12,-0.125,0.125,M.wall);lb(g,dir,c,p-0.15,p+0.15,H+0.12,H+0.18,-0.15,0.15,M.trim)}
+    for(let i=0;i<=n;i++){if((i===0&&skipA)||(i===n&&skipB))continue;const p=a+(b-a)*i/n;lb(g,dir,c,p-0.125,p+0.125,0,H+0.12,-0.125,0.125,facedPost(dir,out,M.wall));lb(g,dir,c,p-0.15,p+0.15,H+0.12,H+0.18,-0.15,0.15,M.trim)}
   };
   const ZM=2.5;                                         // midpoint of the 11 m side lot lines
-  run('x',8,-0.375,9.625,3.0);                          // rear: 3.0 m
-  for(const x of[-0.375,9.625]){run('z',x,-3,ZM,2.0,false,true);run('z',x,ZM,8,2.5,false,true)}   // sides: front half 2.0 m, rear half 2.5 m
+  run('x',8,-0.375,9.625,3.0,false,false,1);           // rear: 3.0 m (bare concrete on the back neighbours' side)
+  for(const x of[-0.375,9.625]){const o=x<0?-1:1;run('z',x,-3,ZM,2.0,false,true,o);run('z',x,ZM,8,2.5,false,true,o)}   // neighbour sides bare   // sides: front half 2.0 m, rear half 2.5 m
   // ---- front (per reference photo): capped pillars, low wall with spear-top pickets, driveway gate, pedestrian gate ----
   const GB=M.dark,ZF=-3,bar=(x0,x1,y0,y1)=>box(g,x0,x1,y0,y1,ZF-0.015,ZF+0.015,GB);
   const spear=x=>{const t=new THREE.Mesh(new THREE.ConeGeometry(0.024,0.09,4),GB);t.position.set(x,1.905,-ZF);t.rotation.y=Math.PI/4;t.castShadow=true;g.add(t)};
@@ -843,6 +849,7 @@ function updateWalkers(dt){
   // slim Indian pine in the side yard beside the bike, in front of the stair-landing window (2F, right wall)
   window.__indianPine(9.18,3.75,7.0,0.03,51,0.72,g);
   window.__indianPine(9.18,2.75,6.6,0.03,67,0.72,g);                                      // a second one 1 m in front of it
+  window.__indianPine(-0.13,1.95,7.4,0.06,83,0.6,G.back);                                 // in front of the terrace, a few inches off the left fence (behind the parked car)
   // bicycle parked along the right fence under the extension (wheels in the z–y plane at x 9.28)
   {const bx=9.28,fr=mat(0x2a6f97,{roughness:.4,metalness:.4}),blk=mat(0x1c1c1e,{roughness:.6}),chr=mat(0xc9ccd0,{roughness:.3,metalness:.7});
    const tube=(z1,y1,z2,y2,r,m,x1=bx,x2=bx)=>{const a=new THREE.Vector3(x1,y1,-z1),b=new THREE.Vector3(x2,y2,-z2),d=b.clone().sub(a),me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),m);
@@ -982,7 +989,7 @@ window.__trellis.forEach(m=>m.parent.remove(m));
     for(const p of[a,b])lb(gT,dir,c,p-0.025,p+0.025,TY,TY+1.05,-0.025,0.025,iron)};
   rail('x',TZ0+0.06,TX0+0.06,TX1);
   // fence side: the concrete boundary wall rises to a solid parapet (+4.10) along the terrace and on to the rear fence
-  box(G.fence,-0.45,-0.3,1.9,TY+1.1,TZ0-0.1,8.075,M.fence);box(G.fence,-0.48,-0.27,TY+1.1,TY+1.16,TZ0-0.13,8.105,M.trim);
+  box(G.fence,-0.45,-0.3,1.9,TY+1.1,TZ0-0.1,8.075,[M.fence,window.__bareConc,M.fence,M.fence,M.fence,M.fence]);   // neighbour side left barebox(G.fence,-0.48,-0.27,TY+1.1,TY+1.16,TZ0-0.13,8.105,M.trim);
   // ---- space-saver stair (per reference photo) at the back: oak treads on black steel wedges, fixed to the raised fence wall,
   //      rising from the rear deck straight up to the back edge of the terrace (no opening in the terrace floor)
   const Y0=0.18,ZF=7.1,TN=Math.tan(66*Math.PI/180),NR=14,RS=(TY-Y0)/NR,XW=-0.3,XO=0.26,XM=-0.02;   // wall face, outer edge, centre spine
@@ -1274,6 +1281,34 @@ window.__smoke=(()=>{
  on.addEventListener('change',()=>{C.S.on=on.checked;if(!on.checked)C.clear()});
  dir.addEventListener('change',()=>{C.S.from=+dir.value});
  const show=()=>{C.S.speed=+sp.value;sv.textContent=sp.value+' m/s'};sp.addEventListener('input',show);show()}
+/* ---------- motorcycle parking on the sidewalk in front of the house: painted bay + a parked scooter on its side stand ---------- */
+{
+  const g=new THREE.Group();G.site.add(g);
+  const X0=4.75,X1=8.85,Z0=-4.2,Z1=-3.1,Y=0.121,paint=mat(0xf0c23a,{roughness:.7});   // two 2.05 m bays, parallel to the curb
+  box(g,X0,X1,Y,Y+0.004,Z0,Z0+0.06,paint,false);box(g,X0,X1,Y,Y+0.004,Z1-0.06,Z1,paint,false);
+  for(const x of[X0,(X0+X1)/2-0.03,X1-0.06])box(g,x,x+0.06,Y,Y+0.004,Z0,Z1,paint,false);
+  const moto=(x,z,col,face)=>{
+    const m=new THREE.Group();m.position.set(x,Y,-z);m.rotation.y=face;g.add(m);
+    const lean=new THREE.Group();lean.rotation.x=0.09;m.add(lean);                       // resting on the side stand
+    const body=mat(col,{roughness:.35,metalness:.3}),blk=mat(0x1a1a1c,{roughness:.6}),chr=mat(0xc9ccd0,{roughness:.25,metalness:.8}),tyre=mat(0x161616,{roughness:.9});
+    const add=(geo,mt,px,py,pz,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,mt);o.position.set(px,py,pz);o.rotation.set(rx,ry,rz);o.castShadow=true;lean.add(o);return o};
+    for(const wx of[-0.62,0.6]){add(new THREE.TorusGeometry(0.22,0.065,10,28),tyre,wx,0.29,0);add(new THREE.CylinderGeometry(0.15,0.15,0.08,18),chr,wx,0.29,0,Math.PI/2)}
+    add(new THREE.BoxGeometry(0.72,0.32,0.34),body,-0.42,0.58,0);                            // rear body
+    add(new THREE.BoxGeometry(0.66,0.09,0.28),blk,-0.42,0.78,0);                             // seat
+    add(new THREE.BoxGeometry(0.46,0.06,0.3),blk,0.1,0.33,0);                                // footboard
+    add(new THREE.BoxGeometry(0.14,0.62,0.36),body,0.38,0.62,0,0,0,-0.28);                   // leg shield / front cowl
+    add(new THREE.CylinderGeometry(0.025,0.025,0.75,10),chr,0.52,0.62,0.0,0,0,-0.35);       // fork
+    add(new THREE.CylinderGeometry(0.018,0.018,0.66,10),blk,0.48,1.02,0,Math.PI/2);         // handlebar
+    add(new THREE.BoxGeometry(0.16,0.12,0.24),body,0.5,0.98,0);                              // headlight housing
+    add(new THREE.CylinderGeometry(0.05,0.05,0.03,16),mat(0xfff6dc,{emissive:0x6b5f40,roughness:.2}),0.585,0.97,0,0,0,Math.PI/2);
+    add(new THREE.BoxGeometry(0.32,0.05,0.16),body,0.62,0.55,0,0,0,-0.15);                   // front fender
+    add(new THREE.BoxGeometry(0.3,0.06,0.18),body,-0.66,0.52,0,0,0,0.25);                    // rear fender
+    add(new THREE.CylinderGeometry(0.035,0.045,0.6,12),chr,-0.48,0.36,0.17,0,0,Math.PI/2-0.15);   // exhaust
+    for(const s of[-1,1]){add(new THREE.CylinderGeometry(0.008,0.008,0.18,6),chr,0.47,1.12,s*0.22);add(new THREE.BoxGeometry(0.02,0.06,0.09),blk,0.47,1.22,s*0.24)}   // mirrors
+    const st=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.3,6),chr);st.position.set(-0.15,0.14,-0.2);st.rotation.set(0.6,0,0);m.add(st)};   // side stand
+  moto(5.8,-3.65,0xb3261e,0);                                                               // red scooter in the first bay
+  moto(7.85,-3.65,0x1f3f73,0);                                                              // blue scooter in the second bay
+}
 /* ---------- white car parked at the curb in front of the house (clear of the driveway and person gate; sidewalk stays open) ---------- */
 {const W=window.__streetCar=new THREE.Group(),c=G.car.clone(),wm=mat(0xf4f4f2,{roughness:.3,metalness:.4});
  c.visible=true;c.position.set(-0.62,0,-0.55);c.traverse(o=>{if(o.isMesh&&o.material===M.car)o.material=wm});
